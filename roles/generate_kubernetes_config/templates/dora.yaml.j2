@@ -71,6 +71,10 @@ dora:
   extraEnv:
     - name: FRONTEND_PPROF
       value: "true"
+{% if 'upgradoor' in gen_kubernetes_config_enabled_charts and gen_kubernetes_config_dora_upgradoor_url %}
+    - name: FRONTEND_UPGRADOOR_URL
+      value: "{{ gen_kubernetes_config_dora_upgradoor_url }}"
+{% endif %}
     - name: FRONTEND_SHOW_SENSITIVE_PEER_INFOS
       value: "true"
     - name: API_CORS_ORIGINS
