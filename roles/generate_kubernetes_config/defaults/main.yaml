@@ -155,6 +155,8 @@ gen_kubernetes_config_upgradoor_deploy_window: "24h" # noqa var-naming[no-role-p
 # Multi-RPC endpoints — when non-empty, replaces the default single-bootnode RPC.
 # Each entry: { url, name?, priority?, metered? }
 gen_kubernetes_config_powfaucet_rpc_endpoints: [] # noqa var-naming[no-role-prefix]
+# Replicas per faucet chart key, e.g. { faucet: 0 } pauses the public faucet. Unlisted charts run 1.
+gen_kubernetes_config_powfaucet_replicas: {} # noqa var-naming[no-role-prefix]
 # Authenticatoor login module on the faucet (uses the cluster-local authenticatoor service).
 gen_kubernetes_config_powfaucet_authenticatoor_enabled: true # noqa var-naming[no-role-prefix]
 # Default grants for authenticated users (evaluated in order; later grants override perks of earlier ones):
@@ -239,7 +241,7 @@ gen_kubernetes_config_helm_charts: # noqa var-naming[no-role-prefix]
     dependencies:
       - name: powfaucet
         repository: https://ethpandaops.github.io/ethereum-helm-charts
-        version: 1.3.0
+        version: 1.3.2
   faucet-agents:
     valuesTemplatePath: templates/powfaucet.yaml.j2
     additionalTemplates:
@@ -247,7 +249,7 @@ gen_kubernetes_config_helm_charts: # noqa var-naming[no-role-prefix]
     dependencies:
       - name: powfaucet
         repository: https://ethpandaops.github.io/ethereum-helm-charts
-        version: 1.3.0
+        version: 1.3.2
     faucetOverride:
       fullnameOverride: powfaucet-agents
       dnsPrefix: faucet-agents

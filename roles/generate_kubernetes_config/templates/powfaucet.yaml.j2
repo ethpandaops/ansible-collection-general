@@ -2,6 +2,7 @@
 
 powfaucet:
   fullnameOverride: {{ item.value.faucetOverride.fullnameOverride | default('powfaucet') }}
+  replicas: {{ gen_kubernetes_config_powfaucet_replicas[item.key] | default(1) }}
 
 {# Inventory image var wins; else the chart entry's pinned default. No further
    fallback — an unresolvable image should fail the template, not deploy the
