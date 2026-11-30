@@ -1,0 +1,25 @@
+chrony_exporter_cleanup: false
+
+chrony_exporter_container_name: chrony-exporter
+# v0.16.0 multi-architecture index (including linux/amd64 and linux/arm64).
+chrony_exporter_container_image: >-
+  quay.io/superq/chrony-exporter:v0.16.0@sha256:ca3516cbeb14c11940753bd4e29cc71f6ee8bed32597295dd2e2ac3825e8c97e
+chrony_exporter_container_user: "65534:65534"
+chrony_exporter_container_stop_timeout: 30
+chrony_exporter_container_env: {}
+
+# Host networking reaches Chrony's existing loopback-only monitoring endpoint.
+# No Chrony socket mount or clock-changing capability is needed.
+chrony_exporter_chrony_address: "127.0.0.1:323"
+chrony_exporter_chrony_timeout: 1s
+# Override with a private host address reachable by your Prometheus instance.
+chrony_exporter_listen_address: "127.0.0.1:9123"
+chrony_exporter_container_command_extra_args: []
+chrony_exporter_container_command:
+  - "--chrony.address={{ chrony_exporter_chrony_address }}"
+  - "--chrony.timeout={{ chrony_exporter_chrony_timeout }}"
+  - "--web.listen-address={{ chrony_exporter_listen_address }}"
+  - --collector.tracking
+  - --collector.sources
+  - --collector.sourcestats
+  - --no-collector.dns-lookups

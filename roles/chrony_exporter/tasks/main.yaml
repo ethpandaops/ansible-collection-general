@@ -1,0 +1,7 @@
+- name: Setup chrony-exporter
+  ansible.builtin.import_tasks: setup.yaml
+  when: not chrony_exporter_cleanup
+
+- name: Cleanup chrony-exporter
+  ansible.builtin.import_tasks: cleanup.yaml
+  when: chrony_exporter_cleanup
