@@ -1,0 +1,16 @@
+- name: Run chrony-exporter container
+  community.docker.docker_container:
+    name: "{{ chrony_exporter_container_name }}"
+    image: "{{ chrony_exporter_container_image }}"
+    image_name_mismatch: recreate
+    user: "{{ chrony_exporter_container_user }}"
+    state: started
+    restart_policy: always
+    stop_timeout: "{{ chrony_exporter_container_stop_timeout }}"
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opts:
+      - no-new-privileges:true
+    env: "{{ chrony_exporter_container_env }}"
+    command: "{{ chrony_exporter_container_command + chrony_exporter_container_command_extra_args }}"

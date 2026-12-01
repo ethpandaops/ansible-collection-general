@@ -1,0 +1,4 @@
+- name: Remove chrony-exporter container
+  community.docker.docker_container:
+    name: "{{ chrony_exporter_container_name }}"
+    state: absent
