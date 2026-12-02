@@ -42,6 +42,7 @@
     volumes: "{{ nimbusel_container_volumes }}"
     env: "{{ nimbusel_container_env }}"
     networks: "{{ nimbusel_container_networks }}"
+    labels: "{{ nimbusel_container_labels | default(omit) }}"
     entrypoint: "{{ nimbusel_container_entrypoint | default(omit) }}"
     command: "{{ nimbusel_container_command_all }}"
     user: "{{ nimbusel_user_meta.uid }}"
