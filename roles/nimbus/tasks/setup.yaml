@@ -35,6 +35,18 @@
   changed_when: false
   when: nimbus_validator_enabled
 
+- name: Check for existing nimbus database
+  when:
+    - nimbus_enabled and nimbus_checkpoint_sync_enabled
+    - ansible_check_mode or (nimbus_checkpoint_autoremove_enabled | bool)
+  ansible.builtin.stat:
+    path: "{{ nimbus_datadir }}/db/nbc.sqlite3"
+    # The database is hundreds of GB: never read it.
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: nimbus_checkpoint_db
+
 - name: Checkpoint sync nimbus node
   when: nimbus_enabled and nimbus_checkpoint_sync_enabled
   community.docker.docker_container:
@@ -52,6 +64,15 @@
     command: "{{ nimbus_checkpoint_container_command + nimbus_checkpoint_container_command_extra_args }}"
     user: "{{ nimbus_user_meta.uid }}"
     security_opts: "{{ nimbus_container_security_opts }}"
+  register: nimbus_checkpoint_sync
+  changed_when: >-
+    nimbus_checkpoint_sync.changed
+    and (
+      not nimbus_checkpoint_db.stat.exists
+      if ansible_check_mode or (nimbus_checkpoint_autoremove_enabled | bool) else
+      'Skipping checkpoint download' not in
+        ((nimbus_checkpoint_sync.container.Output | default('')).split('Starting trusted node sync') | last)
+    )
 
 - name: Deploy through upgradoor {{ nimbus_container_name }}
   ansible.builtin.command:
