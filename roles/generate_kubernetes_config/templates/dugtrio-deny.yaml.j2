@@ -1,0 +1,35 @@
+{# Written to dugtrio/templates/: the public beacon hosts proxy only the
+   standard /eth/ API. The client-specific APIs (write and admin routes),
+   Lodestar's /eth/vN/lodestar routes, the session table (/sessions, client
+   addresses) and /metrics get their own Ingress in dugtrio's namespace,
+   behind the class's allow-none Middleware (403 to everyone) at the auth
+   tier. Traefik matches the decoded, cleaned path, so encoded variants are
+   refused too. Empty on ingress-nginx. #}
+{% if gen_kubernetes_config_ingress_traefik | bool %}
+# {{ ansible_managed }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ ethereum_network_name }}-dugtrio-deny
+  annotations:
+    traefik.ingress.kubernetes.io/router.priority: "2000"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ gen_kubernetes_config_ingress_class }}-allow-none@kubernetescrd
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  ingressClassName: {{ gen_kubernetes_config_ingress_class }}
+  rules:
+  {{ '{{' }}- range .Values.dugtrio.ingress.hosts {{ '}}' }}
+  - host: {{ '{{' }} .host | quote {{ '}}' }}
+    http:
+      paths:
+      {{ '{{' }}- range list "/sessions" "/metrics" "/caplin" "/grandine" "/lighthouse" "/lodestar" "/nimbus" "/prysm" "/teku" "/eth/v1/lodestar" "/eth/v2/lodestar" {{ '}}' }}
+      - path: {{ '{{' }} . {{ '}}' }}
+        pathType: Prefix
+        backend:
+          service:
+            name: {{ '{{' }} $.Values.dugtrio.fullnameOverride {{ '}}' }}
+            port:
+              name: http
+      {{ '{{' }}- end {{ '}}' }}
+  {{ '{{' }}- end {{ '}}' }}
+{% endif %}
