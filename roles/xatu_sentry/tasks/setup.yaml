@@ -43,3 +43,4 @@
     networks: "{{ xatu_sentry_container_networks }}"
     command: "{{ xatu_sentry_container_command }}"
     memory: "{{ xatu_sentry_container_memory | default(omit) }}"
+    memory_swap: "{{ xatu_sentry_container_memory_swap | default(xatu_sentry_container_memory | default(omit)) }}"

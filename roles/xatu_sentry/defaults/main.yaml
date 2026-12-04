@@ -12,6 +12,8 @@ xatu_sentry_container_volumes:
 xatu_sentry_container_stop_timeout: "120"
 xatu_sentry_container_networks: []
 # xatu_sentry_container_memory:
+# Defaults to xatu_sentry_container_memory. Docker refuses to change the memory limit of a running container without it.
+# xatu_sentry_container_memory_swap:
 
 xatu_sentry_paths_config: /data/xatu-sentry/
 
