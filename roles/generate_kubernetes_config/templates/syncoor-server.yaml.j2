@@ -11,6 +11,9 @@ syncoor-server:
             tag: {{ default_tooling_images.syncoor_server.split(':') | last }}
             pullPolicy: {% if "latest" in (default_tooling_images.syncoor_server.split(':') | last) or "master" in (default_tooling_images.syncoor_server.split(':') | last) %}Always{% else %}IfNotPresent{% endif %}
 
+          envFrom:
+            - secretRef:
+                identifier: secretenv
           resources:
             requests:
               cpu: 200m
