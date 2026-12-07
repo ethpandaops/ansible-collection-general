@@ -6,7 +6,7 @@ brakebear_el_endpoint: http://your-el-node:8545
 brakebear_cl_endpoint: http://your-cl-node:4000
 
 brakebear_container_name: "brakebear"
-brakebear_container_image: "ghcr.io/ethpandaops/brakebear:latest"
+brakebear_container_image: "ghcr.io/ethpandaops/brakebear:0.3.0"
 brakebear_container_env: {}
 brakebear_container_networks:
   - name: "host"
