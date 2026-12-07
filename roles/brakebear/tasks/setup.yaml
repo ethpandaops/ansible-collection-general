@@ -7,17 +7,17 @@
   ansible.builtin.file:
     path: "{{ brakebear_dir_config }}"
     state: directory
-    mode: '0777'
-    owner: "{{ brakebear_user }}"
-    group: "{{ brakebear_user }}"
+    mode: '0755'
+    owner: root
+    group: root
 
 - name: Create brakebear config file
   ansible.builtin.copy:
     content: "{{ brakebear_config }}"
     dest: "{{ brakebear_dir_config }}/brakebear.yaml"
-    owner: "{{ brakebear_user }}"
-    group: "{{ brakebear_user }}"
-    mode: '0640'
+    owner: root
+    group: root
+    mode: '0600'
   notify: Restart brakebear container
 
 - name: Run brakebear container
