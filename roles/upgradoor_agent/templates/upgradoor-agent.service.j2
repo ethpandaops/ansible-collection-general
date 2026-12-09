@@ -28,15 +28,5 @@ TimeoutStopSec={{ upgradoor_agent_service_stop_timeout_sec }}
 StandardOutput=journal
 StandardError=journal
 
-# Package upgrades run via sudo inside this unit: no file system protection
-# and never NoNewPrivileges.
-NoNewPrivileges=false
-PrivateTmp=true
-ProtectClock=true
-ProtectHostname=true
-ProtectControlGroups=true
-RestrictRealtime=true
-LockPersonality=true
-
 [Install]
 WantedBy=multi-user.target
