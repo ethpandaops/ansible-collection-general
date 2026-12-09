@@ -152,7 +152,7 @@ upgradoor_agent_default_blocked_packages:
   - docker-compose-plugin
 upgradoor_agent_blocked_packages: "{{ upgradoor_blocked_packages | default(upgradoor_agent_default_blocked_packages) }}"
 upgradoor_agent_lib_dir: /usr/local/lib/upgradoor
-# Runs the unattended_upgrades role with these blocked packages.
+# Runs the unattended_upgrades role with these blocked packages; always with the all-upgrades action.
 upgradoor_agent_unattended_upgrades: false
 upgradoor_agent_upgrade_script: "{{ upgradoor_agent_lib_dir }}/upgrade-packages"
 upgradoor_agent_reboot_command: [/usr/bin/systemctl, reboot]
@@ -170,7 +170,8 @@ upgradoor_agent_actions: >-
 # Needs unattended-upgrades on the host (the action fails with a clear message without it).
 upgradoor_agent_security_upgrades_action: true
 # For hosts whose unattended-upgrades timers are off: all-upgrades replaces security-upgrades. It runs
-# unattended-upgrade too, so it installs what the configured origins allow.
+# unattended-upgrade too, so it installs what the configured origins allow; the unattended_upgrades
+# role runs with upgradoor_agent_all_upgrades_origins added.
 upgradoor_agent_all_upgrades_action: false
 upgradoor_agent_default_actions:
   security-upgrades:
