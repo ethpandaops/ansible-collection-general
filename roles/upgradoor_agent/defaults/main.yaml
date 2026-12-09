@@ -152,10 +152,9 @@ upgradoor_agent_default_blocked_packages:
   - docker-compose-plugin
 upgradoor_agent_blocked_packages: "{{ upgradoor_blocked_packages | default(upgradoor_agent_default_blocked_packages) }}"
 upgradoor_agent_lib_dir: /usr/local/lib/upgradoor
-# Runs the unattended_upgrades role with these blocked packages; always with the all-upgrades action.
+# Runs the unattended_upgrades role with these blocked packages. unattended_upgrades_automatic: false
+# turns its timer off, so security updates are installed by the security-upgrades action only.
 upgradoor_agent_unattended_upgrades: false
-# The apt timer installs upgrades by itself; off with the all-upgrades action, which installs them under a lease.
-upgradoor_agent_unattended_upgrades_automatic: "{{ not upgradoor_agent_all_upgrades_action | bool }}"
 upgradoor_agent_upgrade_script: "{{ upgradoor_agent_lib_dir }}/upgrade-packages"
 upgradoor_agent_reboot_command: [/usr/bin/systemctl, reboot]
 upgradoor_agent_sudo_path: /usr/bin/sudo
@@ -166,15 +165,9 @@ upgradoor_agent_sudoers_file: /etc/sudoers.d/upgradoor-agent
 ################################################################################
 # Name -> {description, command, impact, timeout, feature, teams, when}. A command
 # [sudo, -n, <script>] gets a sudo rule for exactly that script without arguments.
-upgradoor_agent_actions: >-
-  {{ upgradoor_agent_all_upgrades_actions if upgradoor_agent_all_upgrades_action | bool
-     else upgradoor_agent_default_actions if upgradoor_agent_security_upgrades_action | bool else {} }}
+upgradoor_agent_actions: "{{ upgradoor_agent_default_actions if upgradoor_agent_security_upgrades_action | bool else {} }}"
 # Needs unattended-upgrades on the host (the action fails with a clear message without it).
 upgradoor_agent_security_upgrades_action: true
-# For hosts whose unattended-upgrades timers are off: all-upgrades replaces security-upgrades. It runs
-# unattended-upgrade too, so it installs what the configured origins allow; the unattended_upgrades
-# role runs with upgradoor_agent_all_upgrades_origins added.
-upgradoor_agent_all_upgrades_action: false
 upgradoor_agent_default_actions:
   security-upgrades:
     description: Install pending security updates (unattended-upgrades)
@@ -182,21 +175,6 @@ upgradoor_agent_default_actions:
     impact: independent
     timeout: 30m
     when: securityUpdates
-upgradoor_agent_all_upgrades_actions:
-  all-upgrades:
-    description: Install pending updates (unattended-upgrades)
-    command: ["{{ upgradoor_agent_sudo_path }}", -n, "{{ upgradoor_agent_lib_dir }}/security-upgrades"]
-    impact: node
-    timeout: 60m
-    when: updates
-# Origins-Pattern entries all-upgrades adds to unattended_upgrades_extra_origins: the main and -updates archives.
-upgradoor_agent_all_upgrades_origins:
-  Debian:
-    - "origin=Debian,codename=${distro_codename},label=Debian"
-    - "origin=Debian,codename=${distro_codename}-updates,label=Debian"
-  Ubuntu:
-    - "origin=Ubuntu,archive=${distro_codename}"
-    - "origin=Ubuntu,archive=${distro_codename}-updates"
 
 ################################################################################
 ## Busy checks, hooks and health checks (all off by default)

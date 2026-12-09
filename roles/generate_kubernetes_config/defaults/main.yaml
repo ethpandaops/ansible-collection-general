@@ -152,7 +152,6 @@ gen_kubernetes_config_upgradoor_settings: # noqa var-naming[no-role-prefix]
   policyKinds: {}
   actionPolicies:
     security-upgrades: auto
-    all-upgrades: auto
   maxUnavailablePercent: 10
   maxLeasedPercent: 10
   maxIndependentPercent: 25

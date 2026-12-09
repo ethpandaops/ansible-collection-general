@@ -209,22 +209,12 @@
   when: upgradoor_agent_cert is not skipped
   notify: Restart upgradoor-agent
 
-# Set first: the role's vars cannot refer to the variable they set.
-- name: Merge the unattended-upgrades origins
-  ansible.builtin.set_fact:
-    upgradoor_agent_unattended_upgrades_extra_origins: >-
-      {{ (unattended_upgrades_extra_origins | default([])) + ((upgradoor_agent_all_upgrades_origins[ansible_facts.distribution]
-         | default(upgradoor_agent_all_upgrades_origins['Debian'])) if upgradoor_agent_all_upgrades_action | bool else []) }}
-  when: upgradoor_agent_unattended_upgrades | bool or upgradoor_agent_all_upgrades_action | bool
-
 - name: Configure unattended-upgrades
   ansible.builtin.include_role:
     name: ethpandaops.general.unattended_upgrades
   vars:
-    unattended_upgrades_extra_origins: "{{ upgradoor_agent_unattended_upgrades_extra_origins }}"
     unattended_upgrades_blocked_packages: "{{ upgradoor_agent_blocked_packages }}"
-    unattended_upgrades_automatic: "{{ upgradoor_agent_unattended_upgrades_automatic }}"
-  when: upgradoor_agent_unattended_upgrades | bool or upgradoor_agent_all_upgrades_action | bool
+  when: upgradoor_agent_unattended_upgrades | bool
 
 - name: Start the upgradoor agent
   ansible.builtin.systemd:
