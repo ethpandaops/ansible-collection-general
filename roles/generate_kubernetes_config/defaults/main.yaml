@@ -127,6 +127,23 @@ gen_kubernetes_config_upgradoor_beacon_nodes: 10 # noqa var-naming[no-role-prefi
 gen_kubernetes_config_upgradoor_node_ingress_ref: >- # noqa var-naming[no-role-prefix]
   <path:{{ gen_kubernetes_config_class_secrets_file }}#ethereum | jsonPath {.testnets.{{ devnet_name }}-devnets.node_ingress.combined}>
 gen_kubernetes_config_upgradoor_dockerhub_token_ref: "<path:/secrets/services/services.enc.yaml#upgradoor | jsonPath {.dockerhub_token}>" # noqa var-naming[no-role-prefix] yaml[line-length]
+# Name bound into the host certificates (upgradoor_agent_network); empty uses ethereum_network_name as network.name.
+gen_kubernetes_config_upgradoor_fleet_name: "" # noqa var-naming[no-role-prefix]
+# Beacon endpoints of the network module: the rpc node and the client pool; [] runs without a network.
+gen_kubernetes_config_upgradoor_beacon_endpoints: >- # noqa var-naming[no-role-prefix]
+  {{ [default_cl_endpoint] + ((groups['ethereum_node'] | default([]) | sort | shuffle(seed=ethereum_network_name))
+     [:gen_kubernetes_config_upgradoor_beacon_nodes | int]
+     | map('regex_replace', '^', 'https://' ~ gen_kubernetes_config_upgradoor_node_ingress_ref ~ '@' ~ ethereum_node_beacon_prefix)
+     | map('regex_replace', '$', '.' ~ network_server_subdomain) | list) }}
+# Validator ranges inventory of the network; empty gives no host validators.
+gen_kubernetes_config_upgradoor_validator_ranges_url: "https://config.{{ network_subdomain }}/api/v1/nodes/validator-ranges" # noqa var-naming[no-role-prefix] yaml[line-length]
+# Host groups the network gates; [] is all.
+gen_kubernetes_config_upgradoor_network_host_groups: [] # noqa var-naming[no-role-prefix]
+# Client team features (Clients page, team permissions).
+gen_kubernetes_config_upgradoor_teams: true # noqa var-naming[no-role-prefix]
+# Ingress hosts; each is also a public URL agents call.
+gen_kubernetes_config_upgradoor_hosts: "{{ gen_kubernetes_config_network_subdomains | map('regex_replace', '^', 'upgradoor.') | list }}" # noqa var-naming[no-role-prefix] yaml[line-length]
+gen_kubernetes_config_upgradoor_auth_provider_url: "https://auth.{{ network_subdomain }}" # noqa var-naming[no-role-prefix]
 # Controller setting defaults (settingDefaults); values changed in the UI win.
 gen_kubernetes_config_upgradoor_settings: # noqa var-naming[no-role-prefix]
   policyImage: auto

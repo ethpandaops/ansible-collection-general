@@ -57,8 +57,12 @@ kindPolicies:
 {% endif %}
 
 docker:
+{% if upgradoor_agent_docker_enabled | bool %}
   host: {{ upgradoor_agent_docker_host | to_json }}
   authFile: {{ upgradoor_agent_registry_auth_file | to_json }}
+{% else %}
+  enabled: false
+{% endif %}
 
 commands:
   upgradePackages: {{ [upgradoor_agent_sudo_path, '-n', upgradoor_agent_upgrade_script] | to_json }}
@@ -83,6 +87,17 @@ actions:
 {% endif %}
 {% endfor %}
 {% endif %}
+{% if upgradoor_agent_hooks | length > 0 %}
+
+hooks:
+{% for name, hook in upgradoor_agent_hooks | dictsort %}
+  {{ name | to_json }}:
+    command: {{ hook.command | list | to_json }}
+{% if hook.timeout is defined %}
+    timeout: {{ hook.timeout | string | to_json }}
+{% endif %}
+{% endfor %}
+{% endif %}
 
 packages:
 {% if upgradoor_agent_blocked_packages | length > 0 %}
@@ -104,6 +119,27 @@ probes:
 {% for kind, url in upgradoor_agent_extra_probes | dictsort %}
   {{ kind | to_json }}: {{ url | to_json }}
 {% endfor %}
+{% if upgradoor_agent_busy | length > 0 %}
+
+busy:
+{% for check in upgradoor_agent_busy %}
+  - name: {{ check.name | to_json }}
+    command: {{ check.command | list | to_json }}
+{% for key in ['timeout', 'scope'] if check[key] is defined %}
+    {{ key }}: {{ check[key] | string | to_json }}
+{% endfor %}
+{% endfor %}
+{% endif %}
+{% if upgradoor_agent_checks | length > 0 %}
+
+checks:
+{% for name, check in upgradoor_agent_checks | dictsort %}
+  {{ name | to_json }}:
+{% for key in ['http', 'command', 'unit', 'timeout'] if check[key] is defined %}
+    {{ key }}: {{ (check[key] | list if key == 'command' else check[key] | string) | to_json }}
+{% endfor %}
+{% endfor %}
+{% endif %}
 
 verify:
   window: {{ upgradoor_agent_verify_window | string | to_json }}

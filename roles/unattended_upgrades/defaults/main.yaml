@@ -39,6 +39,7 @@ unattended_upgrades_periodic_unattended_upgrade: 1
 unattended_upgrades_periodic_autoclean_interval: 7
 
 unattended_upgrades_manage_timers: true
+unattended_upgrades_automatic: true
 unattended_upgrades_timers:
   - apt-daily.timer
   - apt-daily-upgrade.timer

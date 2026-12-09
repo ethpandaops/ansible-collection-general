@@ -80,6 +80,8 @@ upgradoor_agent_signer_public_key: "{{ upgradoor_signer_public_key }}"
 # Issue the host certificate even when the installed one is current.
 upgradoor_agent_reissue: false
 upgradoor_agent_network: "{{ ethereum_network_name }}"
+# Host group claimed by the certificate; empty is the default group.
+upgradoor_agent_group_name: ""
 upgradoor_agent_hostname: "{{ inventory_hostname }}"
 # Inventory groups that become the host's roles (agent.yaml).
 upgradoor_agent_role_groups:
@@ -106,11 +108,8 @@ upgradoor_agent_default_controller_public_key: >- # noqa yaml[line-length]
 # Act on unsigned controller answers (development only); no controller public key needed.
 upgradoor_agent_controller_allow_unsigned_answers: false
 
-# What the controller may ask for.
-upgradoor_agent_verbs:
-  - roll
-  - packages
-  - reboot
+# What the controller may ask for; roll needs Docker.
+upgradoor_agent_verbs: "{{ (['roll'] if upgradoor_agent_docker_enabled | bool else []) + ['packages', 'reboot'] }}"
 
 ################################################################################
 ## Containers
@@ -125,6 +124,8 @@ upgradoor_agent_kind_policies: {}
 ################################################################################
 ## Docker and registries
 ################################################################################
+# Off: no containers are managed (no roll, overrides or roll policies), the agent joins no docker group.
+upgradoor_agent_docker_enabled: true
 upgradoor_agent_docker_host: unix:///var/run/docker.sock
 # Kept in step by install.sh (readable by the agent's group); missing source: anonymous pulls.
 upgradoor_agent_registry_auth_source: /root/.docker/config.json
@@ -151,6 +152,8 @@ upgradoor_agent_default_blocked_packages:
   - docker-compose-plugin
 upgradoor_agent_blocked_packages: "{{ upgradoor_blocked_packages | default(upgradoor_agent_default_blocked_packages) }}"
 upgradoor_agent_lib_dir: /usr/local/lib/upgradoor
+# Runs the unattended_upgrades role with these blocked packages.
+upgradoor_agent_unattended_upgrades: false
 upgradoor_agent_upgrade_script: "{{ upgradoor_agent_lib_dir }}/upgrade-packages"
 upgradoor_agent_reboot_command: [/usr/bin/systemctl, reboot]
 upgradoor_agent_sudo_path: /usr/bin/sudo
@@ -161,9 +164,14 @@ upgradoor_agent_sudoers_file: /etc/sudoers.d/upgradoor-agent
 ################################################################################
 # Name -> {description, command, impact, timeout, feature, teams, when}. A command
 # [sudo, -n, <script>] gets a sudo rule for exactly that script without arguments.
-upgradoor_agent_actions: "{{ upgradoor_agent_default_actions if upgradoor_agent_security_upgrades_action | bool else {} }}"
+upgradoor_agent_actions: >-
+  {{ upgradoor_agent_all_upgrades_actions if upgradoor_agent_all_upgrades_action | bool
+     else upgradoor_agent_default_actions if upgradoor_agent_security_upgrades_action | bool else {} }}
 # Needs unattended-upgrades on the host (the action fails with a clear message without it).
 upgradoor_agent_security_upgrades_action: true
+# For hosts whose unattended-upgrades timers are off: all-upgrades replaces security-upgrades. It runs
+# unattended-upgrade too, so it installs what the configured origins allow.
+upgradoor_agent_all_upgrades_action: false
 upgradoor_agent_default_actions:
   security-upgrades:
     description: Install pending security updates (unattended-upgrades)
@@ -171,6 +179,36 @@ upgradoor_agent_default_actions:
     impact: independent
     timeout: 30m
     when: securityUpdates
+upgradoor_agent_all_upgrades_actions:
+  all-upgrades:
+    description: Install pending updates (unattended-upgrades)
+    command: ["{{ upgradoor_agent_sudo_path }}", -n, "{{ upgradoor_agent_lib_dir }}/security-upgrades"]
+    impact: node
+    timeout: 60m
+    when: updates
+# Origins-Pattern entries all-upgrades adds to unattended_upgrades_extra_origins: the main and -updates archives.
+upgradoor_agent_all_upgrades_origins:
+  Debian:
+    - "origin=Debian,codename=${distro_codename},label=Debian"
+    - "origin=Debian,codename=${distro_codename}-updates,label=Debian"
+  Ubuntu:
+    - "origin=Ubuntu,archive=${distro_codename}"
+    - "origin=Ubuntu,archive=${distro_codename}-updates"
+
+################################################################################
+## Busy checks, hooks and health checks (all off by default)
+################################################################################
+# Busy checks: [{name, command, timeout, scope: host|group}]; a command exits 0 when idle, else the
+# first line of its output is the reason. The scripts of this role (in upgradoor_agent_lib_dir):
+# snapshotter-busy [<lead minutes, default 90>], runner-busy.
+upgradoor_agent_busy: []
+# {drain: {command, timeout}, restore: {command, timeout}}, run around a lease's disruptive steps.
+# The scripts of this role run as root: [sudo, -n, <script>] with runner-drain, unit-drain, unit-restore.
+upgradoor_agent_hooks: {}
+# Units the hook scripts stop and start, in this order (upgradoor_agent_lib_dir/hook-units).
+upgradoor_agent_hook_units: []
+# Health checks: name -> exactly one of {http: <url>}, {command: [argv]}, {unit: <unit>}, optional timeout.
+upgradoor_agent_checks: {}
 
 ################################################################################
 ## Probes by kind (empty disables)

@@ -8,3 +8,9 @@
 {{ upgradoor_agent_user }} ALL=(root) NOPASSWD: {{ action.command[2] }} ""
 {% endif %}
 {% endfor %}
+{% for name, hook in upgradoor_agent_hooks | dictsort %}
+{% if hook.command | length == 3 and hook.command[:2] == [upgradoor_agent_sudo_path, '-n'] %}
+# Hook {{ name }}: the script without arguments.
+{{ upgradoor_agent_user }} ALL=(root) NOPASSWD: {{ hook.command[2] }} ""
+{% endif %}
+{% endfor %}
