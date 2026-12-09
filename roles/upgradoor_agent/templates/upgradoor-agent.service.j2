@@ -3,14 +3,18 @@
 Description=upgradoor agent
 Documentation=https://github.com/ethpandaops/upgradoor
 Wants=network-online.target
-After=network-online.target docker.service
+After=network-online.target{{ ' docker.service' if upgradoor_agent_docker_enabled | bool else '' }}
 StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 User={{ upgradoor_agent_user }}
 Group={{ upgradoor_agent_group }}
-SupplementaryGroups={{ upgradoor_agent_docker_group }}{{ (' ' ~ upgradoor_agent_journal_group) if upgradoor_agent_ssh_logins | bool else '' }}
+{% set supplementary_groups = ([upgradoor_agent_docker_group] if upgradoor_agent_docker_enabled | bool else [])
+     + ([upgradoor_agent_journal_group] if upgradoor_agent_ssh_logins | bool else []) %}
+{% if supplementary_groups | length > 0 %}
+SupplementaryGroups={{ supplementary_groups | join(' ') }}
+{% endif %}
 {% if upgradoor_agent_socket_path is match('/run/[^/]+/[^/]+$') %}
 RuntimeDirectory={{ upgradoor_agent_socket_path | dirname | basename }}
 RuntimeDirectoryMode=0755

@@ -1,0 +1,40 @@
+#!/bin/sh
+# Run as root via sudo: restore hook that starts the units in hook-units and
+# waits up to 60s until all are active. Idempotent.
+set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: unit-restore"
+    exit 2
+fi
+
+units=$(cd "$(dirname "$0")" && pwd)/hook-units
+if [ ! -s "$units" ]; then
+    echo "unit-restore: no hook units"
+    exit 1
+fi
+
+while IFS= read -r unit; do
+    [ -z "$unit" ] || systemctl start -- "$unit" </dev/null >&2
+done <"$units"
+
+tries=0
+while :; do
+    inactive=""
+    while IFS= read -r unit; do
+        if [ -n "$unit" ] && ! systemctl is-active --quiet -- "$unit" </dev/null; then
+            inactive=$unit
+            break
+        fi
+    done <"$units"
+    [ -n "$inactive" ] || exit 0
+
+    tries=$((tries + 1))
+    if [ "$tries" -ge 60 ]; then
+        echo "$inactive is not active"
+        exit 1
+    fi
+    sleep 1
+done

@@ -1,0 +1,14 @@
+#!/bin/sh
+# runner-busy: busy check of a GitHub Actions runner host. Exits 0 unless a
+# job runs (a Runner.Worker process exists); then prints one line and exits 1.
+set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+pgrep -f '(^|/)Runner\.Worker( |$)' >/dev/null
+case $? in
+    0) echo "job running" ;;
+    1) exit 0 ;;
+    *) echo "runner state unknown" ;;
+esac
+exit 1

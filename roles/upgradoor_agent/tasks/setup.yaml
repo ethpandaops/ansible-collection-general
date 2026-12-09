@@ -3,7 +3,13 @@
     that:
       - upgradoor_agent_seed is defined
       - upgradoor_agent_signer_public_key is defined
-    fail_msg: upgradoor_agent needs secret_upgradoor_seed and upgradoor_signer_public_key.
+      - >-
+        upgradoor_agent_docker_enabled | bool or not (upgradoor_agent_overrides | bool or 'roll' in upgradoor_agent_verbs
+        or upgradoor_agent_default_policy == 'roll' or upgradoor_agent_kind_policies | dict2items
+        | selectattr('value.roll', 'defined') | selectattr('value.roll') | list | length > 0)
+    fail_msg: >-
+      upgradoor_agent needs secret_upgradoor_seed and upgradoor_signer_public_key; without Docker
+      (upgradoor_agent_docker_enabled false) it takes no overrides, no roll verb and no roll policies.
     quiet: true
 
 - name: Copy the upgradoor install files
@@ -19,10 +25,33 @@
     - {src: install.sh, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755"}
     - {src: "{{ upgradoor_agent_allowed_signers_file }}", dest: "{{ upgradoor_agent_lib_dir }}/allowed_signers", mode: "0644"}
     - {content: "{{ lookup('ansible.builtin.template', 'upgrade-packages.sh.j2') }}", dest: "{{ upgradoor_agent_upgrade_script }}", mode: "0755"}
-    - {src: security-upgrades, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", enabled: "{{ 'security-upgrades' in upgradoor_agent_actions }}"}
+    # Helper scripts only where a command names them.
+    - {src: security-upgrades, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
+    - {src: snapshotter-busy, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
+    - {src: runner-busy, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
+    - {src: runner-drain, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
+    - {src: unit-drain, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
+    - {src: unit-restore, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
+    - content: "{{ upgradoor_agent_hook_units | join('\n') }}\n"
+      dest: "{{ upgradoor_agent_lib_dir }}/hook-units"
+      mode: "0644"
+      enabled: "{{ upgradoor_agent_hook_units | length > 0 }}"
   loop_control:
     label: "{{ item.dest }}"
-  when: item.enabled | default(true) | bool
+  when:
+    - item.enabled | default(true) | bool
+    - not item.helper | default(false) or (upgradoor_agent_lib_dir ~ '/' ~ item.src) in upgradoor_agent_commands
+  vars:
+    upgradoor_agent_commands: >-
+      {{ (upgradoor_agent_actions.values() | list + upgradoor_agent_hooks.values() | list + upgradoor_agent_busy
+          + upgradoor_agent_checks.values() | list) | selectattr('command', 'defined') | map(attribute='command') | flatten }}
+
+# Without the list unit-drain and unit-restore refuse.
+- name: Remove the hook units list
+  ansible.builtin.file:
+    path: "{{ upgradoor_agent_lib_dir }}/hook-units"
+    state: absent
+  when: upgradoor_agent_hook_units | length == 0
 
 # Downloads and verifies the release on the host; prints one JSON line.
 - name: Install the upgradoor release
@@ -31,11 +60,12 @@
   environment:
     UPGRADOOR_RELEASES_URL: "{{ upgradoor_agent_releases_url }}"
     UPGRADOOR_NETWORK: "{{ upgradoor_agent_network }}"
+    UPGRADOOR_HOST_GROUP: "{{ upgradoor_agent_group_name }}"
     UPGRADOOR_HOSTNAME: "{{ upgradoor_agent_hostname }}"
     UPGRADOOR_SIGNER_PUBLIC_KEY: "{{ upgradoor_agent_signer_public_key }}"
     UPGRADOOR_USER: "{{ upgradoor_agent_user }}"
     UPGRADOOR_GROUP: "{{ upgradoor_agent_group }}"
-    UPGRADOOR_DOCKER_GROUP: "{{ upgradoor_agent_docker_group }}"
+    UPGRADOOR_DOCKER_GROUP: "{{ upgradoor_agent_docker_group if upgradoor_agent_docker_enabled | bool else '' }}"
     UPGRADOOR_ENTRY_USER: "{{ upgradoor_agent_entry_user }}"
     UPGRADOOR_CONFIG_DIR: "{{ upgradoor_agent_config_dir }}"
     UPGRADOOR_KEY_FILE: "{{ upgradoor_agent_key_file }}"
@@ -47,7 +77,7 @@
     UPGRADOOR_BINARY: "{{ upgradoor_agent_binary_path }}"
     UPGRADOOR_SEQ_FILE: "{{ upgradoor_agent_release_seq_file }}"
     UPGRADOOR_REGISTRY_AUTH_SOURCE: "{{ upgradoor_agent_registry_auth_source }}"
-    UPGRADOOR_REGISTRY_AUTH_FILE: "{{ upgradoor_agent_registry_auth_file }}"
+    UPGRADOOR_REGISTRY_AUTH_FILE: "{{ upgradoor_agent_registry_auth_file if upgradoor_agent_docker_enabled | bool else '' }}"
   register: upgradoor_agent_install
   check_mode: false
   changed_when: upgradoor_agent_install.rc == 0 and (upgradoor_agent_install.stdout | from_json).changed
@@ -77,6 +107,24 @@
     - >-
       upgradoor_agent_user in
       ((ansible_facts.getent_group | default({}))[upgradoor_agent_journal_group] | default([None, None, ''], true))[2] | default('', true) | split(',')
+  notify: Restart upgradoor-agent
+
+- name: Read the docker group members
+  ansible.builtin.getent:
+    database: group
+    key: "{{ upgradoor_agent_docker_group }}"
+    fail_key: false
+  when: not upgradoor_agent_docker_enabled | bool
+
+- name: Remove the upgradoor user from the docker group
+  ansible.builtin.command:
+    argv: [gpasswd, -d, "{{ upgradoor_agent_user }}", "{{ upgradoor_agent_docker_group }}"]
+  changed_when: true
+  when:
+    - not upgradoor_agent_docker_enabled | bool
+    - >-
+      upgradoor_agent_user in
+      ((ansible_facts.getent_group | default({}))[upgradoor_agent_docker_group] | default([None, None, ''], true))[2] | default('', true) | split(',')
   notify: Restart upgradoor-agent
 
 # Reads the authorized_keys the bootstrap role writes, so it runs after it.
@@ -135,19 +183,12 @@
 # Only public input reaches the image; the seed goes through the environment.
 - name: Issue the upgradoor host certificate
   ansible.builtin.command:
-    argv:
-      - docker
-      - run
-      - --rm
-      - -i
-      - --network=none
-      - --env=UPGRADOOR_SEED
-      - "{{ upgradoor_agent_image_repository }}@{{ upgradoor_agent_release.image_digest }}"
-      - keygen
-      - host-cert
-      - --network={{ upgradoor_agent_network }}
-      - --hostname={{ upgradoor_agent_hostname }}
-      - --public-key={{ upgradoor_agent_release.public_key }}
+    argv: >-
+      {{ ['docker', 'run', '--rm', '-i', '--network=none', '--env=UPGRADOOR_SEED',
+          upgradoor_agent_image_repository ~ '@' ~ upgradoor_agent_release.image_digest,
+          'keygen', 'host-cert', '--network=' ~ upgradoor_agent_network]
+         + (['--group=' ~ upgradoor_agent_group_name] if upgradoor_agent_group_name | length > 0 else [])
+         + ['--hostname=' ~ upgradoor_agent_hostname, '--public-key=' ~ upgradoor_agent_release.public_key] }}
   environment:
     UPGRADOOR_SEED: "{{ upgradoor_agent_seed }}"
   register: upgradoor_agent_cert
@@ -167,6 +208,13 @@
     mode: "0640"
   when: upgradoor_agent_cert is not skipped
   notify: Restart upgradoor-agent
+
+- name: Configure unattended-upgrades
+  ansible.builtin.include_role:
+    name: ethpandaops.general.unattended_upgrades
+  vars:
+    unattended_upgrades_blocked_packages: "{{ upgradoor_agent_blocked_packages }}"
+  when: upgradoor_agent_unattended_upgrades | bool
 
 - name: Start the upgradoor agent
   ansible.builtin.systemd:
