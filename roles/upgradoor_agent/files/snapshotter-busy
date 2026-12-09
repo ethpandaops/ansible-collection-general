@@ -1,5 +1,5 @@
 #!/bin/sh
-# snapshotter-busy [<lead minutes>]: busy check of a snapshotter coordinator.
+# snapshotter-busy [<lead minutes> [<status URL>]]: busy check of a snapshotter coordinator.
 # Exits 0 unless a snapshot runs or is due within the lead time (default 90
 # minutes, 12s blocks); then prints one line and exits 1. Needs curl and jq.
 set -u
@@ -7,8 +7,8 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 LC_ALL=C
 export PATH LC_ALL
 
-url=http://127.0.0.1:5001/api/v1/status
 lead=${1:-90}
+url=${2:-http://127.0.0.1:5001/api/v1/status}
 
 case "$lead" in
     '' | *[!0-9]*)

@@ -223,6 +223,7 @@
   vars:
     unattended_upgrades_extra_origins: "{{ upgradoor_agent_unattended_upgrades_extra_origins }}"
     unattended_upgrades_blocked_packages: "{{ upgradoor_agent_blocked_packages }}"
+    unattended_upgrades_automatic: "{{ upgradoor_agent_unattended_upgrades_automatic }}"
   when: upgradoor_agent_unattended_upgrades | bool or upgradoor_agent_all_upgrades_action | bool
 
 - name: Start the upgradoor agent

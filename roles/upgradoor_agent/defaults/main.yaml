@@ -79,7 +79,7 @@ upgradoor_agent_seed: "{{ secret_upgradoor_seed }}"
 upgradoor_agent_signer_public_key: "{{ upgradoor_signer_public_key }}"
 # Issue the host certificate even when the installed one is current.
 upgradoor_agent_reissue: false
-upgradoor_agent_network: "{{ ethereum_network_name }}"
+upgradoor_agent_network: "{{ upgradoor_fleet_name | default(ethereum_network_name, true) }}"
 # Host group claimed by the certificate; empty is the default group.
 upgradoor_agent_group_name: ""
 upgradoor_agent_hostname: "{{ inventory_hostname }}"
@@ -154,6 +154,8 @@ upgradoor_agent_blocked_packages: "{{ upgradoor_blocked_packages | default(upgra
 upgradoor_agent_lib_dir: /usr/local/lib/upgradoor
 # Runs the unattended_upgrades role with these blocked packages; always with the all-upgrades action.
 upgradoor_agent_unattended_upgrades: false
+# The apt timer installs upgrades by itself; off with the all-upgrades action, which installs them under a lease.
+upgradoor_agent_unattended_upgrades_automatic: "{{ not upgradoor_agent_all_upgrades_action | bool }}"
 upgradoor_agent_upgrade_script: "{{ upgradoor_agent_lib_dir }}/upgrade-packages"
 upgradoor_agent_reboot_command: [/usr/bin/systemctl, reboot]
 upgradoor_agent_sudo_path: /usr/bin/sudo
@@ -201,7 +203,8 @@ upgradoor_agent_all_upgrades_origins:
 ################################################################################
 # Busy checks: [{name, command, timeout, scope: host|group}]; a command exits 0 when idle, else the
 # first line of its output is the reason. The scripts of this role (in upgradoor_agent_lib_dir):
-# snapshotter-busy [<lead minutes, default 90>], runner-busy.
+# snapshotter-busy [<lead minutes, default 90> [<status URL, default http://127.0.0.1:5001/api/v1/status>]]
+# (the coordinator's API port must be published to the host), runner-busy.
 upgradoor_agent_busy: []
 # {drain: {command, timeout}, restore: {command, timeout}}, run around a lease's disruptive steps.
 # The scripts of this role run as root: [sudo, -n, <script>] with runner-drain, unit-drain, unit-restore.
