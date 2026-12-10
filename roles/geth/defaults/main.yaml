@@ -15,6 +15,10 @@ geth_ports_http_rpc: 8545
 geth_ports_engine: 8551
 geth_ports_metrics: 6060
 
+# Cap on gas used in eth_call / eth_estimateGas (geth's built-in default is 50M,
+# which rejects simulations on higher-gas-limit networks such as 200M Glamsterdam).
+geth_rpc_gascap: 200000000
+
 geth_ipv6_enabled: false
 
 geth_container_name: geth
@@ -61,6 +65,7 @@ geth_container_command_default:
   - --http
   - --http.addr=0.0.0.0
   - --http.port={{ geth_ports_http_rpc }}
+  - --rpc.gascap={{ geth_rpc_gascap }}
   - --authrpc.addr=0.0.0.0
   - --authrpc.port={{ geth_ports_engine }}
   - --authrpc.vhosts=*
