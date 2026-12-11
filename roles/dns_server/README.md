@@ -8,7 +8,7 @@ You'll need docker on the target system. Make sure to install it upfront.
 
 ## Role Variables
 
-Default variables are defined in [defaults/main.yaml](defaults/main.yaml)
+Default variables are defined in [defaults/main.yml](defaults/main.yml)
 
 ### Key Variables
 
@@ -20,6 +20,15 @@ Default variables are defined in [defaults/main.yaml](defaults/main.yaml)
 - `dns_server_tsig_enabled`: Enable TSIG authentication for secure dynamic updates (default: `true`).
 - `dns_server_tsig_key_name`: Name of the TSIG key for ACME updates (default: "acme-wildcard").
 - `dns_server_disable_systemd_resolved`: Disable systemd-resolved stub listener on port 53 (default: `false`).
+
+## Container Image
+
+The role runs the ISC image `internetsystemsconsortium/bind9:9.20`, a rolling tag for the 9.20 release branch. Its entrypoint is `named -u bind`, and the `bind` user has uid/gid 53.
+
+- `dns_server_uid` must match the `bind` user of the image (53 for the ISC image, 101 for `ubuntu/bind9`). The role re-owns the config, zone and key directories recursively on every run, so existing hosts are migrated when the image changes.
+- `dns_server_container_command` holds the arguments passed to `named`. Set it to `""` for images that bring their own entrypoint script, such as `ubuntu/bind9:9.18-22.04_edge`.
+- The role generates an rndc key at `dns_server_rndc_keyfile` and mounts it at `/etc/bind/rndc.key`, because the ISC image ships without one and the role needs `rndc` for zone updates.
+- The chiselled `ubuntu/bind9` images from 26.04 on are not supported: they run as an unprivileged user without a shell and cannot bind port 53 on the host network.
 
 ## Dependencies
 
