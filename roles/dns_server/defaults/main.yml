@@ -31,7 +31,7 @@ dns_server_slave: []              # e.g. ["10.0.0.11","10.0.0.12"]
 # dns_server
 dns_server_enabled: true
 dns_server_container_name: dns_server
-dns_server_container_image: ubuntu/bind9:9.18-22.04_beta
+dns_server_container_image: ubuntu/bind9:9.20-26.04_stable
 dns_server_container_env: {}
 dns_server_container_ports:
   - "0.0.0.0:53:53/udp"
