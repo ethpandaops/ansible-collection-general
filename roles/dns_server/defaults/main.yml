@@ -4,7 +4,9 @@
 dns_server_cleanup_all: false
 
 
-dns_server_uid: 101
+# uid/gid of the "bind" user inside the container image. Data directories and
+# files are owned by this id (53 in the ISC image, 101 in ubuntu/bind9).
+dns_server_uid: 53
 dns_server_zonesdir: "/data/dns_server/zones"
 dns_server_configdir: "/data/dns_server/config"
 dns_server_disable_systemd_resolved: false
@@ -14,6 +16,10 @@ dns_server_tsig_keysdir: "/data/dns_server/keys"
 dns_server_tsig_key_name: "acme-wildcard"
 dns_server_tsig_algorithm: "hmac-sha256"
 dns_server_tsig_keyfile: "{{ dns_server_tsig_keysdir }}/{{ dns_server_tsig_key_name }}.key"
+
+# Key for the rndc control channel (used by the role to freeze/reload/thaw zones).
+# The ISC image ships without one, so the role generates it and mounts it.
+dns_server_rndc_keyfile: "{{ dns_server_tsig_keysdir }}/rndc.key"
 
 # Zone to permit dynamic updates on for ACME DNS-01 (owner name is _acme-challenge.<zone>)
 # Set this to your wildcard zone, e.g. "s.<network-name>.ethpandaops.io"
@@ -31,7 +37,7 @@ dns_server_slave: []              # e.g. ["10.0.0.11","10.0.0.12"]
 # dns_server
 dns_server_enabled: true
 dns_server_container_name: dns_server
-dns_server_container_image: ubuntu/bind9:9.18-22.04_edge
+dns_server_container_image: internetsystemsconsortium/bind9:9.20
 dns_server_container_env: {}
 dns_server_container_ports:
   - "0.0.0.0:53:53/udp"
@@ -40,11 +46,13 @@ dns_server_container_volumes:
   - "{{ dns_server_zonesdir }}:/etc/bind/zones"
   - "{{ dns_server_configdir }}/named.conf:/etc/bind/named.conf"
   - "{{ dns_server_tsig_keysdir }}:/etc/bind/keys:ro"
+  - "{{ dns_server_rndc_keyfile }}:/etc/bind/rndc.key:ro"
 dns_server_container_stop_timeout: "600"
 dns_server_container_pull: false
 dns_server_container_networks: []
 dns_server_container_network_mode: "host"
-dns_server_container_command: ""
+# The image entrypoint is "named -u bind"; -g keeps named in the foreground and logs to stderr
+dns_server_container_command: "-g -c /etc/bind/named.conf"
 
 dns_server_config: |
   acl "trusted" {
