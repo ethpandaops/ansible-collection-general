@@ -2,12 +2,17 @@
   ansible.builtin.uri:
     url: "{{ ethereum_node_fact_discovery_cl_uri }}"
     return_content: true
+  check_mode: false
   register: ethereum_node_fact_discovery_beacon_node_identity
   until: ethereum_node_fact_discovery_beacon_node_identity.status == 200
-  retries: "{{ ethereum_node_fact_discovery_cl_retries }}"
+  retries: "{{ 1 if ansible_check_mode else ethereum_node_fact_discovery_cl_retries }}"
   delay: "{{ ethereum_node_fact_discovery_cl_delay }}"
+  failed_when: >-
+    ethereum_node_fact_discovery_beacon_node_identity.status != 200
+    and not ansible_check_mode
 
 - name: Set consensus node facts
+  when: ethereum_node_fact_discovery_beacon_node_identity.status == 200
   ansible.builtin.set_fact:
     ethereum_node_fact_discovery_cl_enr: "{{ (ethereum_node_fact_discovery_beacon_node_identity.content | from_json)['data']['enr'] }}"
     ethereum_node_fact_discovery_cl_peer_id: "{{ (ethereum_node_fact_discovery_beacon_node_identity.content | from_json)['data']['peer_id'] }}"
