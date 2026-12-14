@@ -55,6 +55,9 @@ upgradoor_agent_ssh_login_users:
   - "{{ upgradoor_agent_entry_user }}"
 # How far back the journal is read when the history starts.
 upgradoor_agent_ssh_login_backlog: 168h
+# Fingerprints (SHA256:...) of keys whose logins are left out, e.g. of a service that logs in every
+# few seconds. Needs an agent release that knows sshLogins.ignoreKeys.
+upgradoor_agent_ssh_login_ignore_keys: []
 upgradoor_agent_ssh_key_map_file: "{{ upgradoor_agent_config_dir }}/ssh-keys.json"
 upgradoor_agent_journal_group: systemd-journal
 

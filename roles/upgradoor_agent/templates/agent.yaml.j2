@@ -26,6 +26,9 @@ sshLogins:
   enabled: true
   backlog: {{ upgradoor_agent_ssh_login_backlog | string | to_json }}
   keyMap: {{ upgradoor_agent_ssh_key_map_file | to_json }}
+{% if upgradoor_agent_ssh_login_ignore_keys | length > 0 %}
+  ignoreKeys: {{ upgradoor_agent_ssh_login_ignore_keys | list | to_json }}
+{% endif %}
 {% endif %}
 
 socket:
