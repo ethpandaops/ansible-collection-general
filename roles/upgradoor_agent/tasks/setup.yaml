@@ -229,6 +229,46 @@
   when: upgradoor_agent_provided_cert
   notify: Restart upgradoor-agent
 
+# The issue task stays skipped while a pair is provided, so nothing would ever
+# replace a pair that doesn't belong to this host: check it the way install.sh
+# decides cert_needed, and fail instead.
+- name: Check the provided upgradoor host key and certificate
+  when: upgradoor_agent_provided_cert and not ansible_check_mode
+  block:
+    - name: Read the provided host key's public key
+      ansible.builtin.command:
+        argv: ["{{ upgradoor_agent_binary_path }}", key, --path, "{{ upgradoor_agent_key_file }}"]
+      register: upgradoor_agent_provided_key
+      changed_when: false
+
+    - name: Verify the provided host certificate
+      ansible.builtin.command:
+        argv:
+          - "{{ upgradoor_agent_binary_path }}"
+          - verify-cert
+          - --network={{ upgradoor_agent_network }}
+          - --signer-public-key={{ upgradoor_agent_signer_public_key }}
+        stdin: "{{ upgradoor_agent_host_cert | trim }}"
+      register: upgradoor_agent_provided_verify
+      changed_when: false
+      failed_when: false
+
+    - name: Fail unless the certificate names this host and its key
+      ansible.builtin.assert:
+        that:
+          - upgradoor_agent_provided_verify.rc == 0
+          - (upgradoor_agent_provided_verify.stdout | from_json) == upgradoor_agent_provided_expected
+        fail_msg: >-
+          upgradoor_agent_host_cert does not verify against
+          upgradoor_agent_signer_public_key for {{ upgradoor_agent_provided_expected | to_json }}:
+          {{ upgradoor_agent_provided_verify.stderr | default('') or upgradoor_agent_provided_verify.stdout }}
+        quiet: true
+      vars:
+        upgradoor_agent_provided_expected: >-
+          {{ {'hostname': upgradoor_agent_hostname, 'network': upgradoor_agent_network,
+              'publicKey': upgradoor_agent_provided_key.stdout | trim}
+             | combine({'group': upgradoor_agent_group_name} if upgradoor_agent_group_name | length > 0 else {}) }}
+
 - name: Configure unattended-upgrades
   ansible.builtin.include_role:
     name: ethpandaops.general.unattended_upgrades
