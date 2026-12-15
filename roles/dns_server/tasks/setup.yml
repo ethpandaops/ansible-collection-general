@@ -54,11 +54,11 @@
   community.docker.docker_container:
     name: "tsig-keygen-{{ dns_server_tsig_key_name }}"
     image: "{{ dns_server_container_image }}"
-    command: >-
-      /bin/sh -c
-      "tsig-keygen -a {{ dns_server_tsig_algorithm }} {{ dns_server_tsig_key_name }} > /keys/{{ dns_server_tsig_key_name }}.key &&
-       chown {{ dns_server_uid }}:{{ dns_server_uid }} /keys/{{ dns_server_tsig_key_name }}.key &&
-       chmod 0640 /keys/{{ dns_server_tsig_key_name }}.key"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        tsig-keygen -a {{ dns_server_tsig_algorithm }} {{ dns_server_tsig_key_name }}
+        > /keys/{{ dns_server_tsig_keyfile | basename }}
     auto_remove: true
     detach: false
     state: started
@@ -67,6 +67,45 @@
   when:
     - dns_server_tsig_enabled | bool
     - not dns_server_tsig_key_stat.stat.exists
+
+- name: Check if rndc key already exists
+  ansible.builtin.stat:
+    path: "{{ dns_server_rndc_keyfile }}"
+  register: dns_server_rndc_key_stat
+
+- name: Generate rndc key using bind9 container (tsig-keygen)
+  community.docker.docker_container:
+    name: "tsig-keygen-rndc"
+    image: "{{ dns_server_container_image }}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "tsig-keygen -a hmac-sha256 rndc-key > /keys/{{ dns_server_rndc_keyfile | basename }}"
+    auto_remove: true
+    detach: false
+    state: started
+    volumes:
+      - "{{ dns_server_rndc_keyfile | dirname }}:/keys"
+  when: not dns_server_rndc_key_stat.stat.exists
+
+# Also migrates existing data when the uid of the image's bind user changes
+# (e.g. ubuntu/bind9 uses 101, the ISC image uses 53).
+- name: Ensure data files are owned by the bind user
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    recurse: true
+    owner: "{{ dns_server_uid }}"
+    group: "{{ dns_server_uid }}"
+  loop:
+    - "{{ dns_server_configdir }}"
+    - "{{ dns_server_zonesdir }}"
+    - "{{ dns_server_tsig_keysdir }}"
+
+- name: Restrict permissions of key files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    mode: "0640"
+  loop: "{{ [dns_server_rndc_keyfile] + ([dns_server_tsig_keyfile] if dns_server_tsig_enabled | bool else []) }}"
 
 - name: Generate DNS zone serial
   ansible.builtin.set_fact:

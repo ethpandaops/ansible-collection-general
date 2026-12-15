@@ -22,11 +22,14 @@ version=${1:-latest}
 lib=$(cd "$(dirname "$0")" && pwd)
 releases=${UPGRADOOR_RELEASES_URL:-https://github.com/ethpandaops/upgradoor/releases}
 network=${UPGRADOOR_NETWORK:-}
+# Empty: the default host group, the certificate has none.
+host_group=${UPGRADOOR_HOST_GROUP:-}
 hostname=${UPGRADOOR_HOSTNAME:-}
 signer=${UPGRADOOR_SIGNER_PUBLIC_KEY:-}
 user=${UPGRADOOR_USER:-upgradoor}
 group=${UPGRADOOR_GROUP:-upgradoor}
-docker_group=${UPGRADOOR_DOCKER_GROUP:-docker}
+# Empty: the agent joins no docker group (Docker disabled).
+docker_group=${UPGRADOOR_DOCKER_GROUP-docker}
 entry=${UPGRADOOR_ENTRY_USER:-devops}
 config_dir=${UPGRADOOR_CONFIG_DIR:-/etc/upgradoor}
 key_file=${UPGRADOOR_KEY_FILE:-$config_dir/host.key}
@@ -87,12 +90,12 @@ fi
 
 # Users and groups.
 for g in "$group" "$docker_group"; do
-    getent group "$g" >/dev/null || apply groupadd --system "$g"
+    [ -z "$g" ] || getent group "$g" >/dev/null || apply groupadd --system "$g"
 done
 if ! getent passwd "$user" >/dev/null; then
-    apply useradd --system --gid "$group" --groups "$docker_group" --home-dir "$state_dir" \
+    apply useradd --system --gid "$group" ${docker_group:+--groups "$docker_group"} --home-dir "$state_dir" \
         --no-create-home --shell /usr/sbin/nologin "$user"
-elif ! id -Gn "$user" | tr ' ' '\n' | grep -qx -- "$docker_group"; then
+elif [ -n "$docker_group" ] && ! id -Gn "$user" | tr ' ' '\n' | grep -qx -- "$docker_group"; then
     apply usermod --append --groups "$docker_group" "$user"
 fi
 if id "$entry" >/dev/null 2>&1 && ! id -Gn "$entry" | tr ' ' '\n' | grep -qx -- "$group"; then
@@ -187,7 +190,7 @@ if [ "$check" = 0 ] || { [ "$current" = 1 ] && [ -f "$key_file" ]; }; then
 fi
 if [ -n "$public_key" ] && [ -f "$cert_file" ] &&
     certified=$("$binary" verify-cert --network "$network" --signer-public-key "$signer" <"$cert_file" 2>/dev/null) &&
-    [ "$certified" = "{\"hostname\":\"$hostname\",\"network\":\"$network\",\"publicKey\":\"$public_key\"}" ]; then
+    [ "$certified" = "{\"hostname\":\"$hostname\",\"network\":\"$network\"${host_group:+,\"group\":\"$host_group\"},\"publicKey\":\"$public_key\"}" ]; then
     cert_needed=false
 fi
 

@@ -1,0 +1,44 @@
+#!/bin/sh
+# Run as root via sudo: drain hook of a GitHub Actions runner host. Refuses
+# while a job runs, stops the units in hook-units and, when a job started in
+# between, starts them again and refuses.
+set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: runner-drain"
+    exit 2
+fi
+
+units=$(cd "$(dirname "$0")" && pwd)/hook-units
+if [ ! -s "$units" ]; then
+    echo "runner-drain: no hook units"
+    exit 1
+fi
+
+# A pgrep error counts as a running job.
+job() {
+    pgrep -f '(^|/)Runner\.Worker( |$)' >/dev/null
+    [ "$?" -ne 1 ]
+}
+
+if job; then
+    echo "job running"
+    exit 1
+fi
+
+while IFS= read -r unit; do
+    [ -z "$unit" ] || systemctl stop -- "$unit" </dev/null >&2 || {
+        echo "cannot stop $unit"
+        exit 1
+    }
+done <"$units"
+
+if job; then
+    while IFS= read -r unit; do
+        [ -z "$unit" ] || systemctl start -- "$unit" </dev/null >&2
+    done <"$units"
+    echo "job running"
+    exit 1
+fi

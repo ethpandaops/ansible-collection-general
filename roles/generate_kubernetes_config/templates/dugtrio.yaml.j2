@@ -45,8 +45,6 @@ dugtrio:
 
   dugtrioFrontendTitle: "Dugtrio: {{ ethereum_network_name }}"
   dugtrioProxyCount: 2
-  dugtrioProxyBlockedPaths:
-    - "^/teku/v[0-9]+/admin/.*"
 
   endpoints:
 {% for host in (groups['ethereum_node'] + groups['bootnode']) | sort %}

@@ -1,0 +1,43 @@
+#!/bin/sh
+# snapshotter-busy [<lead minutes> [<status URL>]]: busy check of a snapshotter coordinator.
+# Exits 0 unless a snapshot runs or is due within the lead time (default 90
+# minutes, 12s blocks); then prints one line and exits 1. Needs curl and jq.
+set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+export PATH LC_ALL
+
+lead=${1:-90}
+url=${2:-http://127.0.0.1:5001/api/v1/status}
+
+case "$lead" in
+    '' | *[!0-9]*)
+        echo "snapshotter-busy: lead time is not a number of minutes"
+        exit 2
+        ;;
+esac
+
+unknown() {
+    echo "snapshotter state unknown"
+    exit 1
+}
+
+body=$(curl -fsS --max-time 3 "$url") || unknown
+fields=$(printf '%s' "$body" | jq -r '.status | "\(.snapshotInProgress) \(.processedBlockHeight) \(.nextPeriodSnapshotBlockHeight)"') ||
+    unknown
+read -r running processed next <<EOF
+$fields
+EOF
+
+case "$running" in true | false) ;; *) unknown ;; esac
+case "$processed$next" in '' | *[!0-9]*) unknown ;; esac
+[ "$processed" -gt 0 ] && [ "$next" -gt 0 ] || unknown
+
+if [ "$running" = true ]; then
+    echo "snapshot running"
+    exit 1
+fi
+if [ "$(((next - processed) * 12))" -le "$((lead * 60))" ]; then
+    echo "snapshot due"
+    exit 1
+fi

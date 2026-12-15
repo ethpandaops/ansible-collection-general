@@ -45,11 +45,11 @@
     mode: "0644"
     validate: apt-config -c %s dump
 
-- name: Enable apt timers
+- name: Enable or disable apt timers
   ansible.builtin.systemd:
     name: "{{ item }}"
-    enabled: true
-    state: started
+    enabled: "{{ unattended_upgrades_automatic | bool or item != 'apt-daily-upgrade.timer' }}"
+    state: "{{ 'started' if unattended_upgrades_automatic | bool or item != 'apt-daily-upgrade.timer' else 'stopped' }}"
   loop: "{{ unattended_upgrades_timers }}"
   when:
     - unattended_upgrades_manage_timers | bool
