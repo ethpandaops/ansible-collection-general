@@ -212,32 +212,31 @@
   when: upgradoor_agent_cert is not skipped
   notify: Restart upgradoor-agent
 
-# install.sh creates a random key on a new host; the provided pair replaces it.
-- name: Install the provided upgradoor host key and certificate
-  ansible.builtin.copy:
-    content: "{{ item.content | trim }}\n"
-    dest: "{{ item.dest }}"
-    owner: root
-    group: "{{ upgradoor_agent_group }}"
-    mode: "0640"
-  loop:
-    - {content: "{{ upgradoor_agent_host_key }}", dest: "{{ upgradoor_agent_key_file }}"}
-    - {content: "{{ upgradoor_agent_host_cert }}", dest: "{{ upgradoor_agent_cert_file }}"}
-  loop_control:
-    label: "{{ item.dest }}"
-  no_log: true
-  when: upgradoor_agent_provided_cert
-  notify: Restart upgradoor-agent
-
 # The issue task stays skipped while a pair is provided, so nothing would ever
-# replace a pair that doesn't belong to this host: check it the way install.sh
-# decides cert_needed, and fail instead.
+# replace a pair that doesn't belong to this host. Check it the way install.sh
+# decides cert_needed, from a staged copy of the key, before it replaces the
+# live key and certificate.
 - name: Check the provided upgradoor host key and certificate
   when: upgradoor_agent_provided_cert and not ansible_check_mode
   block:
+    - name: Create a staging file for the provided host key
+      ansible.builtin.tempfile:
+        state: file
+        suffix: .upgradoor-key
+      register: upgradoor_agent_provided_key_file
+
+    - name: Stage the provided host key
+      ansible.builtin.copy:
+        content: "{{ upgradoor_agent_host_key | trim }}\n"
+        dest: "{{ upgradoor_agent_provided_key_file.path }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
     - name: Read the provided host key's public key
       ansible.builtin.command:
-        argv: ["{{ upgradoor_agent_binary_path }}", key, --path, "{{ upgradoor_agent_key_file }}"]
+        argv: ["{{ upgradoor_agent_binary_path }}", key, --path, "{{ upgradoor_agent_provided_key_file.path }}"]
       register: upgradoor_agent_provided_key
       changed_when: false
 
@@ -268,6 +267,29 @@
           {{ {'hostname': upgradoor_agent_hostname, 'network': upgradoor_agent_network,
               'publicKey': upgradoor_agent_provided_key.stdout | trim}
              | combine({'group': upgradoor_agent_group_name} if upgradoor_agent_group_name | length > 0 else {}) }}
+  always:
+    - name: Remove the staged host key
+      ansible.builtin.file:
+        path: "{{ upgradoor_agent_provided_key_file.path }}"
+        state: absent
+      when: upgradoor_agent_provided_key_file.path is defined
+
+# install.sh creates a random key on a new host; the provided pair replaces it.
+- name: Install the provided upgradoor host key and certificate
+  ansible.builtin.copy:
+    content: "{{ item.content | trim }}\n"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: "{{ upgradoor_agent_group }}"
+    mode: "0640"
+  loop:
+    - {content: "{{ upgradoor_agent_host_key }}", dest: "{{ upgradoor_agent_key_file }}"}
+    - {content: "{{ upgradoor_agent_host_cert }}", dest: "{{ upgradoor_agent_cert_file }}"}
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: true
+  when: upgradoor_agent_provided_cert
+  notify: Restart upgradoor-agent
 
 - name: Configure unattended-upgrades
   ansible.builtin.include_role:
