@@ -1,14 +1,15 @@
 - name: Check the upgradoor input
   ansible.builtin.assert:
     that:
-      - upgradoor_agent_seed is defined
+      - upgradoor_agent_seed is defined or upgradoor_agent_provided_cert
       - upgradoor_agent_signer_public_key is defined
       - >-
         upgradoor_agent_docker_enabled | bool or not (upgradoor_agent_overrides | bool or 'roll' in upgradoor_agent_verbs
         or upgradoor_agent_default_policy == 'roll' or upgradoor_agent_kind_policies | dict2items
         | selectattr('value.roll', 'defined') | selectattr('value.roll') | list | length > 0)
     fail_msg: >-
-      upgradoor_agent needs secret_upgradoor_seed and upgradoor_signer_public_key; without Docker
+      upgradoor_agent needs secret_upgradoor_seed (or upgradoor_agent_host_key and upgradoor_agent_host_cert)
+      and upgradoor_signer_public_key; without Docker
       (upgradoor_agent_docker_enabled false) it takes no overrides, no roll verb and no roll policies.
     quiet: true
 
@@ -193,7 +194,9 @@
     UPGRADOOR_SEED: "{{ upgradoor_agent_seed }}"
   register: upgradoor_agent_cert
   changed_when: true
-  when: upgradoor_agent_release.cert_needed or upgradoor_agent_reissue | bool
+  when:
+    - not upgradoor_agent_provided_cert
+    - upgradoor_agent_release.cert_needed or upgradoor_agent_reissue | bool
   delegate_to: localhost
   become: false
   vars:
@@ -207,6 +210,23 @@
     group: "{{ upgradoor_agent_group }}"
     mode: "0640"
   when: upgradoor_agent_cert is not skipped
+  notify: Restart upgradoor-agent
+
+# install.sh creates a random key on a new host; the provided pair replaces it.
+- name: Install the provided upgradoor host key and certificate
+  ansible.builtin.copy:
+    content: "{{ item.content | trim }}\n"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: "{{ upgradoor_agent_group }}"
+    mode: "0640"
+  loop:
+    - {content: "{{ upgradoor_agent_host_key }}", dest: "{{ upgradoor_agent_key_file }}"}
+    - {content: "{{ upgradoor_agent_host_cert }}", dest: "{{ upgradoor_agent_cert_file }}"}
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: true
+  when: upgradoor_agent_provided_cert
   notify: Restart upgradoor-agent
 
 - name: Configure unattended-upgrades

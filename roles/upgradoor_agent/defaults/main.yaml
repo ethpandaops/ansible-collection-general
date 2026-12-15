@@ -82,6 +82,13 @@ upgradoor_agent_seed: "{{ secret_upgradoor_seed }}"
 upgradoor_agent_signer_public_key: "{{ upgradoor_signer_public_key }}"
 # Issue the host certificate even when the installed one is current.
 upgradoor_agent_reissue: false
+# A host key and certificate issued elsewhere, such as by CI for hosts that run
+# Ansible on themselves. When both are set, the role installs them and never
+# needs the seed: the host key file is the base64url key `upgradoor key`
+# writes, the certificate the output of `keygen host-cert` for its public key.
+upgradoor_agent_host_key: ""
+upgradoor_agent_host_cert: ""
+upgradoor_agent_provided_cert: "{{ upgradoor_agent_host_key | length > 0 and upgradoor_agent_host_cert | length > 0 }}"
 upgradoor_agent_network: "{{ upgradoor_fleet_name | default(ethereum_network_name, true) }}"
 # Host group claimed by the certificate; empty is the default group.
 upgradoor_agent_group_name: ""
