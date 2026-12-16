@@ -55,6 +55,9 @@ upgradoor_agent_ssh_login_users:
   - "{{ upgradoor_agent_entry_user }}"
 # How far back the journal is read when the history starts.
 upgradoor_agent_ssh_login_backlog: 168h
+# Fingerprints (SHA256:...) of keys whose logins are left out, e.g. of a service that logs in every
+# few seconds. Needs an agent release that knows sshLogins.ignoreKeys.
+upgradoor_agent_ssh_login_ignore_keys: []
 upgradoor_agent_ssh_key_map_file: "{{ upgradoor_agent_config_dir }}/ssh-keys.json"
 upgradoor_agent_journal_group: systemd-journal
 
@@ -79,7 +82,16 @@ upgradoor_agent_seed: "{{ secret_upgradoor_seed }}"
 upgradoor_agent_signer_public_key: "{{ upgradoor_signer_public_key }}"
 # Issue the host certificate even when the installed one is current.
 upgradoor_agent_reissue: false
-upgradoor_agent_network: "{{ ethereum_network_name }}"
+# A host key and certificate issued elsewhere, such as by CI for hosts that run
+# Ansible on themselves. When both are set, the role installs them and never
+# needs the seed: the host key file is the base64url key `upgradoor key`
+# writes, the certificate the output of `keygen host-cert` for its public key.
+upgradoor_agent_host_key: ""
+upgradoor_agent_host_cert: ""
+upgradoor_agent_provided_cert: "{{ upgradoor_agent_host_key | length > 0 and upgradoor_agent_host_cert | length > 0 }}"
+upgradoor_agent_network: "{{ upgradoor_fleet_name | default(ethereum_network_name, true) }}"
+# Host group claimed by the certificate; empty is the default group.
+upgradoor_agent_group_name: ""
 upgradoor_agent_hostname: "{{ inventory_hostname }}"
 # Inventory groups that become the host's roles (agent.yaml).
 upgradoor_agent_role_groups:
@@ -106,11 +118,8 @@ upgradoor_agent_default_controller_public_key: >- # noqa yaml[line-length]
 # Act on unsigned controller answers (development only); no controller public key needed.
 upgradoor_agent_controller_allow_unsigned_answers: false
 
-# What the controller may ask for.
-upgradoor_agent_verbs:
-  - roll
-  - packages
-  - reboot
+# What the controller may ask for; roll needs Docker.
+upgradoor_agent_verbs: "{{ (['roll'] if upgradoor_agent_docker_enabled | bool else []) + ['packages', 'reboot'] }}"
 
 ################################################################################
 ## Containers
@@ -125,6 +134,8 @@ upgradoor_agent_kind_policies: {}
 ################################################################################
 ## Docker and registries
 ################################################################################
+# Off: no containers are managed (no roll, overrides or roll policies), the agent joins no docker group.
+upgradoor_agent_docker_enabled: true
 upgradoor_agent_docker_host: unix:///var/run/docker.sock
 # Kept in step by install.sh (readable by the agent's group); missing source: anonymous pulls.
 upgradoor_agent_registry_auth_source: /root/.docker/config.json
@@ -151,6 +162,9 @@ upgradoor_agent_default_blocked_packages:
   - docker-compose-plugin
 upgradoor_agent_blocked_packages: "{{ upgradoor_blocked_packages | default(upgradoor_agent_default_blocked_packages) }}"
 upgradoor_agent_lib_dir: /usr/local/lib/upgradoor
+# Runs the unattended_upgrades role with these blocked packages. unattended_upgrades_automatic: false
+# turns its timer off, so security updates are installed by the security-upgrades action only.
+upgradoor_agent_unattended_upgrades: false
 upgradoor_agent_upgrade_script: "{{ upgradoor_agent_lib_dir }}/upgrade-packages"
 upgradoor_agent_reboot_command: [/usr/bin/systemctl, reboot]
 upgradoor_agent_sudo_path: /usr/bin/sudo
@@ -171,6 +185,26 @@ upgradoor_agent_default_actions:
     impact: independent
     timeout: 30m
     when: securityUpdates
+
+################################################################################
+## Busy checks, hooks and health checks (all off by default)
+################################################################################
+# Busy checks: [{name, command, timeout, scope: host|group}]; a command exits 0 when idle, else the
+# first line of its output is the reason. The scripts of this role (in upgradoor_agent_lib_dir):
+# snapshotter-busy [<lead minutes, default 90> [<status URL, default http://127.0.0.1:5001/api/v1/status>]]
+# (the coordinator's API port must be published to the host), runner-busy.
+upgradoor_agent_busy: []
+# {drain: {command, timeout}, restore: {command, timeout}}, run around a lease's disruptive steps.
+# The scripts of this role run as root: [sudo, -n, <script>] with runner-drain, unit-drain, unit-restore.
+upgradoor_agent_hooks: {}
+# Units the hook scripts stop and start, in this order (upgradoor_agent_lib_dir/hook-units).
+upgradoor_agent_hook_units: []
+# Health checks: name -> exactly one of {http: <url>}, {command: [argv]}, {unit: <unit>}, optional timeout.
+upgradoor_agent_checks: {}
+# Status files: name -> absolute path of a small JSON object a program on the host writes,
+# which the agent sends on every sync and the web UI shows in the host's details. Needs
+# upgradoor v0.0.10 or later. Readable by upgradoor_agent_user; keep secrets out of them.
+upgradoor_agent_status_files: {}
 
 ################################################################################
 ## Probes by kind (empty disables)

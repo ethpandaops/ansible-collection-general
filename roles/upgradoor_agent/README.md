@@ -27,6 +27,7 @@ See [defaults/main.yaml](defaults/main.yaml). The main ones:
 | `upgradoor_agent_version` | `latest` | Release tag `vX.Y.Z`, or `latest` (the latest published release). Only signed releases are installed, never a lower one than a host has. |
 | `upgradoor_agent_allowed_signers_file` | `files/allowed_signers` | Release keys the manifest signature is checked against. |
 | `upgradoor_agent_reissue` | `false` | Issue the host certificate even when the installed one is current. |
+| `upgradoor_agent_host_key`, `upgradoor_agent_host_cert` | `""` | A host key and certificate issued elsewhere, such as by CI for hosts that run Ansible on themselves. With both set the role installs them, issues nothing and needs no seed. |
 | `upgradoor_agent_roles` | inventory groups out of `upgradoor_agent_role_groups` | The host's roles, reported by the agent. |
 | `upgradoor_agent_overrides` | `false` | Opt-in overrides file (`/etc/upgradoor/overrides/overrides.yaml`, linked as `~devops/overrides.yaml`). |
 | `upgradoor_agent_ssh_logins` | `true` | SSH login history: the agent joins `systemd-journal`, reads the SSH logins from the journal and names their keys by `/etc/upgradoor/ssh-keys.json`. |

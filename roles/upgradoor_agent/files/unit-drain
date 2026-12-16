@@ -1,0 +1,23 @@
+#!/bin/sh
+# Run as root via sudo: drain hook that stops the units in hook-units.
+set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: unit-drain"
+    exit 2
+fi
+
+units=$(cd "$(dirname "$0")" && pwd)/hook-units
+if [ ! -s "$units" ]; then
+    echo "unit-drain: no hook units"
+    exit 1
+fi
+
+while IFS= read -r unit; do
+    [ -z "$unit" ] || systemctl stop -- "$unit" </dev/null >&2 || {
+        echo "cannot stop $unit"
+        exit 1
+    }
+done <"$units"
