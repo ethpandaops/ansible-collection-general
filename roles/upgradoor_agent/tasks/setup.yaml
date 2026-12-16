@@ -30,6 +30,8 @@
     - {src: security-upgrades, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
     - {src: snapshotter-busy, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
     - {src: runner-busy, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
+    - {src: devnet-applier-busy, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
+    - {src: devnet-applier-check, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
     - {src: runner-drain, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
     - {src: unit-drain, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}
     - {src: unit-restore, dest: "{{ upgradoor_agent_lib_dir }}/", mode: "0755", helper: true}

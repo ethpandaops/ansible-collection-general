@@ -192,7 +192,9 @@ upgradoor_agent_default_actions:
 # Busy checks: [{name, command, timeout, scope: host|group}]; a command exits 0 when idle, else the
 # first line of its output is the reason. The scripts of this role (in upgradoor_agent_lib_dir):
 # snapshotter-busy [<lead minutes, default 90> [<status URL, default http://127.0.0.1:5001/api/v1/status>]]
-# (the coordinator's API port must be published to the host), runner-busy.
+# (the coordinator's API port must be published to the host), runner-busy,
+# devnet-applier-busy [<stale minutes, default 30> [<status file, default /var/lib/devnet/status.json>]]
+# (busy while an ethereum-devnets applier applies a revision or reboots).
 upgradoor_agent_busy: []
 # {drain: {command, timeout}, restore: {command, timeout}}, run around a lease's disruptive steps.
 # The scripts of this role run as root: [sudo, -n, <script>] with runner-drain, unit-drain, unit-restore.
@@ -200,6 +202,8 @@ upgradoor_agent_hooks: {}
 # Units the hook scripts stop and start, in this order (upgradoor_agent_lib_dir/hook-units).
 upgradoor_agent_hook_units: []
 # Health checks: name -> exactly one of {http: <url>}, {command: [argv]}, {unit: <unit>}, optional timeout.
+# The scripts of this role (in upgradoor_agent_lib_dir): devnet-applier-check [<stale minutes, default 30>
+# [<status file>]] (fails when the ethereum-devnets applier's last attempt failed or a run stalled).
 upgradoor_agent_checks: {}
 
 ################################################################################

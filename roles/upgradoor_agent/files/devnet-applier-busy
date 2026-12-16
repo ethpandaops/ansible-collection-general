@@ -1,0 +1,48 @@
+#!/bin/sh
+# devnet-applier-busy [<stale minutes> [<status file>]]: busy check of an
+# ethereum-devnets node. Exits 0 unless devnet-applier is applying a revision
+# or rebooting the node; then prints one line and exits 1. A run whose status
+# hasn't changed for the stale time (default 30 minutes) counts as idle, so a
+# crashed applier doesn't hold the host forever; devnet-applier-check reports
+# it. Without the status file the host has no applier and is idle. Needs jq.
+set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+export PATH LC_ALL
+
+stale=${1:-30}
+file=${2:-/var/lib/devnet/status.json}
+
+case "$stale" in
+    '' | *[!0-9]*)
+        echo "devnet-applier-busy: stale time is not a number of minutes"
+        exit 2
+        ;;
+esac
+
+[ -e "$file" ] || exit 0
+
+# One line: <phase> <seconds since the last update> <revision> <task>.
+line=$(jq -r '"\(.phase) \(now - (.updated_at | fromdate) | floor) \(.desired // "-") \(.task // "")"' "$file" 2>/dev/null) || {
+    echo "devnet-applier state unknown"
+    exit 1
+}
+read -r phase age revision task <<EOF
+$line
+EOF
+case "$age" in '' | *[!0-9-]*) echo "devnet-applier state unknown"; exit 1 ;; esac
+
+case "$phase" in
+    applying | rebooting) ;;
+    *) exit 0 ;;
+esac
+[ "$age" -lt "$((stale * 60))" ] || exit 0
+
+if [ "$phase" = rebooting ]; then
+    echo "devnet-applier rebooting"
+elif [ -n "$task" ]; then
+    echo "devnet-applier applying $revision: $task"
+else
+    echo "devnet-applier applying $revision"
+fi
+exit 1

@@ -1,0 +1,49 @@
+#!/bin/sh
+# devnet-applier-check [<stale minutes> [<status file>]]: health check of an
+# ethereum-devnets node. Fails, printing one line, when devnet-applier's last
+# attempt failed, or when a run's status hasn't changed for the stale time
+# (default 30 minutes). Without the status file the host has no applier and
+# is healthy. Needs jq.
+set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+export PATH LC_ALL
+
+stale=${1:-30}
+file=${2:-/var/lib/devnet/status.json}
+
+case "$stale" in
+    '' | *[!0-9]*)
+        echo "devnet-applier-check: stale time is not a number of minutes"
+        exit 2
+        ;;
+esac
+
+[ -e "$file" ] || exit 0
+
+line=$(jq -r '"\(.phase) \(now - (.updated_at | fromdate) | floor) \(.attempt // 0) \(.next_retry // "-") \(.task // "")"' "$file" 2>/dev/null) || {
+    echo "devnet-applier state unknown"
+    exit 1
+}
+read -r phase age attempt retry task <<EOF
+$line
+EOF
+case "$age" in '' | *[!0-9-]*) echo "devnet-applier state unknown"; exit 1 ;; esac
+
+case "$phase" in
+    failed)
+        if [ -n "$task" ]; then
+            echo "devnet-applier failed at \"$task\", attempt $attempt, retry $retry"
+        else
+            echo "devnet-applier failed, attempt $attempt, retry $retry"
+        fi
+        exit 1
+        ;;
+    applying | rebooting)
+        if [ "$age" -ge "$((stale * 60))" ]; then
+            echo "devnet-applier $phase with no progress for $((age / 60)) minutes"
+            exit 1
+        fi
+        ;;
+esac
+exit 0
