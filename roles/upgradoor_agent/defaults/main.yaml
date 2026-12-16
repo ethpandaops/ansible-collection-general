@@ -201,6 +201,10 @@ upgradoor_agent_hooks: {}
 upgradoor_agent_hook_units: []
 # Health checks: name -> exactly one of {http: <url>}, {command: [argv]}, {unit: <unit>}, optional timeout.
 upgradoor_agent_checks: {}
+# Status files: name -> absolute path of a small JSON object a program on the host writes,
+# which the agent sends on every sync and the web UI shows in the host's details. Needs
+# upgradoor v0.0.10 or later. Readable by upgradoor_agent_user; keep secrets out of them.
+upgradoor_agent_status_files: {}
 
 ################################################################################
 ## Probes by kind (empty disables)
