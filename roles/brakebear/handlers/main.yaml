@@ -3,3 +3,4 @@
     name: "{{ brakebear_container_name }}"
     state: started
     restart: true
+    stop_timeout: "{{ brakebear_container_stop_timeout }}"

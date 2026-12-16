@@ -30,6 +30,8 @@
     privileged: true
     pid_mode: host
     stop_timeout: "{{ brakebear_container_stop_timeout }}"
+    comparisons:
+      stop_timeout: strict
     ports: "{{ brakebear_container_ports }}"
     volumes: "{{ brakebear_container_volumes }}"
     env: "{{ brakebear_container_env }}"
