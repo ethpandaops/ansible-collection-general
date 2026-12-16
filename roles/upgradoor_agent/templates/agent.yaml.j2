@@ -143,6 +143,13 @@ checks:
 {% endfor %}
 {% endfor %}
 {% endif %}
+{% if upgradoor_agent_status_files | length > 0 %}
+
+statusFiles:
+{% for name, path in upgradoor_agent_status_files | dictsort %}
+  {{ name | to_json }}: {{ path | to_json }}
+{% endfor %}
+{% endif %}
 
 verify:
   window: {{ upgradoor_agent_verify_window | string | to_json }}
