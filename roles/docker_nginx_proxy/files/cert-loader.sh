@@ -49,7 +49,19 @@ while true; do
       mv -f "$NEWKEY" "$CURKEY"
       mv -f "$NEWCHN" "$CURCHN" || true
 
+      # Link every vhost to the cert now. The linker runs this script only
+      # when the vhosts change, so a cert that arrives after the linker's
+      # first run, as on a new host, would otherwise never be linked.
+      if [ -f /etc/nginx/certs/wildcard-symlinks.sh ]; then
+        sh /etc/nginx/certs/wildcard-symlinks.sh || true
+      fi
+
       if command -v docker >/dev/null 2>&1; then
+        # docker-gen gives a vhost TLS only if its cert exists when it
+        # renders, so render again; it reloads nginx-proxy if that changes.
+        if [ -n "${NGINX_PROXY_GEN_NAME:-}" ]; then
+          docker kill -s HUP "${NGINX_PROXY_GEN_NAME}" >/dev/null 2>&1 || true
+        fi
         docker kill -s HUP "${NGINX_PROXY_NAME}" >/dev/null 2>&1 || true
       fi
     fi

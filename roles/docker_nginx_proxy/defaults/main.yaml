@@ -160,6 +160,7 @@ docker_nginx_proxy_cert_loader_container_base_env:
   WILDCARD_CERT_NAME: "{{ docker_nginx_proxy_wildcard_cert }}"
   FETCH_INTERVAL: "{{ docker_nginx_proxy_cert_loader_fetch_interval | string }}"
   NGINX_PROXY_NAME: "{{ docker_nginx_proxy_container_name }}"
+  NGINX_PROXY_GEN_NAME: "{{ docker_nginx_proxy_docker_gen_container_name }}"
   CERT_UID: "{{ docker_nginx_proxy_user_meta.uid | string }}"
   CERT_GID: "{{ docker_nginx_proxy_gid_cmd.stdout | trim }}"
 docker_nginx_proxy_cert_loader_container_extra_env: {}
