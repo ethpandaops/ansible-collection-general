@@ -21,6 +21,8 @@
     remote_src: true
     owner: "{{ ansible_user }}"
     mode: "u=rw,g=,o="
+  diff: false
+  no_log: true
 
 - name: Create dir for /etc/rancher/k3s/config.yaml.d
   ansible.builtin.file:
@@ -39,6 +41,8 @@
     owner: root
     group: root
     mode: "0644"
+  diff: false
+  no_log: true
   when: k3s_etcd_enabled and k3s_etcd_snapshot_enabled
 
 # Restart only when the binary or the server's configuration changed, so a routine run of the

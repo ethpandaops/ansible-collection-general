@@ -84,6 +84,7 @@
     owner: root
     group: root
     mode: "0600"
+  diff: false
   no_log: true
 
 - name: Copy K3s service file
@@ -172,6 +173,7 @@
         owner: root
         group: root
         mode: "0600"
+      diff: false
       no_log: true
 
 # Restart only agents whose binary, unit or token changed, and at most k3s_restart_throttle at a time,
