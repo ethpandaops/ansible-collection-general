@@ -14,7 +14,7 @@ brakebear_container_ports: []
 brakebear_container_volumes:
   - "{{ brakebear_dir_config }}:/config:ro"
   - "/var/run/docker.sock:/var/run/docker.sock:ro"
-brakebear_container_stop_timeout: "30"
+brakebear_container_stop_timeout: "60"
 brakebear_container_command:
   - run
   - --config=/config/brakebear.yaml
