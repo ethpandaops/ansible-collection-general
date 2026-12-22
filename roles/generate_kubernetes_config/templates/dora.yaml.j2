@@ -71,6 +71,8 @@ dora:
   extraEnv:
     - name: FRONTEND_PPROF
       value: "true"
+    - name: FRONTEND_VALIDATOR_REFRESH_INTERVAL
+      value: "5m"
 {% if 'upgradoor' in gen_kubernetes_config_enabled_charts and gen_kubernetes_config_dora_upgradoor_url %}
     - name: FRONTEND_UPGRADOOR_URL
       value: "{{ gen_kubernetes_config_dora_upgradoor_url }}"
