@@ -24,6 +24,7 @@ It uses the following underyling roles:
 ### Execution layer clients
 - [ethpandaops.general.besu](../besu)
 - [ethpandaops.general.erigon](../erigon)
+- [ethpandaops.general.fukuii](../fukuii)
 - [ethpandaops.general.geth](../geth)
 - [ethpandaops.general.nethermind](../nethermind)
 - [ethpandaops.general.nimbusel](../nimbusel)

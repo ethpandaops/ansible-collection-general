@@ -1,5 +1,5 @@
-- name: Handle Besu, Geth, Erigon, Nethermind, Reth, NimbusEL, ethrex enode
-  when: ethereum_node_el in ["besu", "geth", "erigon", "nethermind", "reth", "nimbusel", "ethrex"]
+- name: Handle Besu, Geth, Erigon, Nethermind, Reth, NimbusEL, ethrex, fukuii enode
+  when: ethereum_node_el in ["besu", "geth", "erigon", "nethermind", "reth", "nimbusel", "ethrex", "fukuii"]
   block:
     - name: Assert ethrex network subdirectory is defined
       when: ethereum_node_el == "ethrex"

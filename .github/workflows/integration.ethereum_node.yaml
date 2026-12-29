@@ -50,6 +50,7 @@ jobs:
             reth: roles/reth/**
             nimbusel: roles/nimbusel/**
             ethrex: roles/ethrex/**
+            fukuii: roles/fukuii/**
 
   vars:
     runs-on: ubuntu-latest
@@ -61,7 +62,7 @@ jobs:
         run: |
           echo "Verifying which client roles have changed...";
           ALL_CONSENSUS_CLIENTS='["teku", "prysm", "lighthouse", "nimbus", "lodestar", "grandine", "silver", "ethlambda"]';
-          ALL_EXECUTION_CLIENTS='["geth", "nethermind", "erigon", "besu", "reth", "nimbusel", "ethrex"]';
+          ALL_EXECUTION_CLIENTS='["geth", "nethermind", "erigon", "besu", "reth", "nimbusel", "ethrex", "fukuii"]';
 
           CONSENSUS_CLIENTS="[]";
           EXECUTION_CLIENTS="[]";

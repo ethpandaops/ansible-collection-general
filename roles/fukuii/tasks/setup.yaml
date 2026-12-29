@@ -1,0 +1,74 @@
+- name: Add fukuii user
+  ansible.builtin.user:
+    name: "{{ fukuii_user }}"
+  register: fukuii_user_meta
+
+- name: Create data dir
+  ansible.builtin.file:
+    path: "{{ fukuii_datadir }}"
+    state: directory
+    mode: "0750"
+    owner: "{{ fukuii_user }}"
+    group: "{{ fukuii_user }}"
+
+- name: Write static nodes
+  ansible.builtin.copy:
+    dest: "{{ fukuii_datadir }}/static-nodes.json"
+    content: "{{ fukuii_static_nodes | to_nice_json }}\n"
+    mode: "0644"
+    owner: "{{ fukuii_user }}"
+    group: "{{ fukuii_user }}"
+  when: fukuii_static_nodes | length > 0
+  notify: Restart fukuii container
+
+- name: Translate genesis for custom networks
+  when: fukuii_genesis_path | length > 0
+  block:
+    - name: Install dependencies
+      ansible.builtin.apt:
+        name: jq
+        state: present
+      when: ansible_distribution == 'Debian' or ansible_distribution == 'Ubuntu'
+
+    - name: Translate genesis.json into a fukuii genesis and flags
+      ansible.builtin.script:
+        cmd: genesis-to-fukuii.sh {{ fukuii_genesis_path }} {{ fukuii_datadir }}/genesis.json /data/genesis.json
+      register: fukuii_genesis_translation
+      changed_when: false
+
+- name: Set permissions
+  ansible.builtin.command: "chown -R {{ fukuii_user }}:{{ fukuii_user }} {{ fukuii_datadir }}" # noqa no-free-form
+  failed_when: false
+  changed_when: false
+
+- name: Deploy through upgradoor {{ fukuii_container_name }}
+  ansible.builtin.command:
+    argv: "{{ fukuii_upgradoor_deploy_argv }}"
+    removes: "{{ upgradoor_agent_binary_path | default('/usr/local/bin/upgradoor') }}"
+  register: fukuii_upgradoor_deploy
+  changed_when: fukuii_upgradoor_result.changed | default(false)
+  when: fukuii_upgradoor_enabled | bool
+
+- name: Run fukuii container
+  # docker_container keeps comparison modes in module globals; mitogen reuses the interpreter
+  vars:
+    mitogen_task_isolation: fork
+  community.docker.docker_container:
+    name: "{{ fukuii_container_name }}"
+    comparisons: "{{ fukuii_upgradoor_comparisons }}"
+    image_comparison: current-image
+    labels: "{{ fukuii_upgradoor_labels }}"
+    image: "{{ fukuii_container_image }}"
+    image_name_mismatch: recreate
+    state: started
+    restart_policy: always
+    stop_timeout: "{{ fukuii_container_stop_timeout }}"
+    ports: "{{ fukuii_container_ports }}"
+    volumes: "{{ fukuii_container_volumes }}"
+    env: "{{ fukuii_container_env }}"
+    networks: "{{ fukuii_container_networks }}"
+    entrypoint: "{{ fukuii_container_entrypoint | default(omit) }}"
+    command: "{{ fukuii_container_command_all }}"
+    user: "{{ fukuii_user_meta.uid }}"
+    pull: "{{ fukuii_upgradoor_pull | bool }}"
+    security_opts: "{{ fukuii_container_security_opts }}"

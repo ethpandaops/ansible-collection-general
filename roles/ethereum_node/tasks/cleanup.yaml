@@ -54,6 +54,13 @@
   vars:
     ethrex_cleanup: true
 
+- name: "Cleanup execution client: fukuii"
+  when: (ethereum_node_el != "fukuii") or (not ethereum_node_el_enabled)
+  ansible.builtin.include_role:
+    name: ethpandaops.general.fukuii
+  vars:
+    fukuii_cleanup: true
+
 - name: "Cleanup consensus client: lighthouse"
   when: (ethereum_node_cl != "lighthouse") or (not ethereum_node_cl_enabled)
   ansible.builtin.include_role:

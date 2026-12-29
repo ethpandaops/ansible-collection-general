@@ -40,6 +40,7 @@ A collection of reusable ansible components used by the EthPandaOps team.
 - [erigon](roles/erigon)
 - [ethereumjs](roles/ethereumjs)
 - [ethrex](roles/ethrex)
+- [fukuii](roles/fukuii)
 - [geth](roles/geth)
 - [nethermind](roles/nethermind)
 - [reth](roles/reth)
