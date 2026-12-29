@@ -115,3 +115,18 @@
     ethrex_container_pull: "{{ ethereum_node_images_always_pull }}"
     ethrex_ipv6_enabled: "{{ ethereum_node_ipv6_enabled }}"
     ethrex_public_ipv6: "{{ ethereum_node_el_public_ipv6 }}"
+
+- name: "Execution client: fukuii"
+  when: ethereum_node_el == "fukuii"
+  ansible.builtin.include_role:
+    name: ethpandaops.general.fukuii
+  vars:
+    fukuii_announced_ip: "{{ ethereum_node_announced_ip }}"
+    fukuii_ports_p2p: "{{ ethereum_node_el_ports_p2p_tcp }}"
+    fukuii_ports_http_rpc: "{{ ethereum_node_el_ports_http_rpc }}"
+    fukuii_ports_engine: "{{ ethereum_node_el_ports_engine }}"
+    fukuii_ports_metrics: "{{ ethereum_node_el_ports_metrics }}"
+    fukuii_container_networks: "{{ ethereum_node_el_docker_networks }}"
+    fukuii_container_pull: "{{ ethereum_node_images_always_pull }}"
+    fukuii_ipv6_enabled: "{{ ethereum_node_ipv6_enabled }}"
+    fukuii_public_ipv6: "{{ ethereum_node_el_public_ipv6 }}"

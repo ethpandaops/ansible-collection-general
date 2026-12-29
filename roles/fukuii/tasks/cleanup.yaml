@@ -1,0 +1,7 @@
+- name: Remove fukuii containers
+  community.docker.docker_container:
+    name: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ fukuii_container_name }}"
+    - "{{ fukuii_container_name }}-init"

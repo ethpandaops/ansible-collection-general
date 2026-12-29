@@ -1,0 +1,129 @@
+fukuii_user: fukuii
+fukuii_datadir: /data/fukuii
+fukuii_auth_jwt_path: /data/execution-auth.secret
+fukuii_announced_ip: "{{ ansible_host }}"
+fukuii_public_ipv6: ""
+fukuii_announced_ipv6: >-
+  {{ fukuii_public_ipv6 if (fukuii_public_ipv6 | length > 0)
+  else (ansible_default_ipv6.address
+  if fukuii_ipv6_enabled and ansible_default_ipv6.address is defined else '') }}
+
+fukuii_cleanup: false # when set to "true" it will remove the container
+
+fukuii_ports_p2p: 30303
+fukuii_ports_http_rpc: 8545
+fukuii_ports_engine: 8551
+fukuii_ports_metrics: 6060
+
+fukuii_ipv6_enabled: false
+
+# Built-in network to run. Valid options: eth (Ethereum mainnet), sepolia, hoodi.
+# The image itself defaults to Ethereum Classic, so the role always passes one.
+fukuii_network: eth
+
+# Path on the target system of a geth-style genesis.json. Set it to run a custom network, e.g. a devnet.
+# fukuii can't read that file directly: the role translates it with files/genesis-to-fukuii.sh into a fukuii
+# genesis in the data dir and -D flags (chain id, fork and blob schedule), and fukuii_network is ignored.
+fukuii_genesis_path: ""
+
+# enode URLs, written to static-nodes.json in the data dir. fukuii looks up peers over discv4 only (it answers
+# discv5 queries), so on a network whose nodes run discv5 only it needs some here. Each needs a TCP port above 0.
+fukuii_static_nodes: []
+
+fukuii_container_name: fukuii
+fukuii_container_image: chipprbots/fukuii:latest
+fukuii_container_env: {}
+# fukuii_container_entrypoint:
+fukuii_container_ports_ipv4:
+  - "127.0.0.1:{{ fukuii_ports_http_rpc }}:{{ fukuii_ports_http_rpc }}"
+  - "127.0.0.1:{{ fukuii_ports_engine }}:{{ fukuii_ports_engine }}"
+  - "127.0.0.1:{{ fukuii_ports_metrics }}:{{ fukuii_ports_metrics }}"
+  - "0.0.0.0:{{ fukuii_ports_p2p }}:{{ fukuii_ports_p2p }}"
+  - "0.0.0.0:{{ fukuii_ports_p2p }}:{{ fukuii_ports_p2p }}/udp"
+
+fukuii_container_ports_ipv6:
+  - "[::]:{{ fukuii_ports_p2p }}:{{ fukuii_ports_p2p }}"
+  - "[::]:{{ fukuii_ports_p2p }}:{{ fukuii_ports_p2p }}/udp"
+
+fukuii_container_ports: >-
+  {{ fukuii_container_ports_ipv4 +
+  (fukuii_container_ports_ipv6
+  if fukuii_ipv6_enabled and ansible_default_ipv6.address is defined
+  and (fukuii_public_ipv6 | length == 0) else []) }}
+
+fukuii_container_volumes:
+  - "{{ fukuii_datadir }}:/data"
+  - "{{ fukuii_auth_jwt_path }}:/execution-auth.jwt:ro"
+fukuii_container_security_opts: []
+fukuii_container_stop_timeout: "300"
+fukuii_container_networks: []
+fukuii_container_command_default:
+  - -Dfukuii.datadir=/data
+  - -Dlogging.logs-level=INFO
+  - -Dfukuii.network.server-address.interface=0.0.0.0
+  - -Dfukuii.network.server-address.port={{ fukuii_ports_p2p }}
+  - -Dfukuii.network.server-address.advertised-address={{ fukuii_announced_ip }}
+  - -Dfukuii.network.automatic-port-forwarding=false
+  - -Dfukuii.network.discovery.interface=0.0.0.0
+  - -Dfukuii.network.discovery.port={{ fukuii_ports_p2p }}
+  - -Dfukuii.network.discovery.host={{ fukuii_announced_ip }}
+  # fukuii refuses to start with a plaintext listener on a non-loopback address unless it is allowed explicitly
+  - -Dfukuii.network.rpc.http.enabled=true
+  - -Dfukuii.network.rpc.http.interface=0.0.0.0
+  - -Dfukuii.network.rpc.http.port={{ fukuii_ports_http_rpc }}
+  - -Dfukuii.network.rpc.http.allow-insecure-bind=true
+  - -Dfukuii.network.engine-api.enabled=true
+  - -Dfukuii.network.engine-api.interface=0.0.0.0
+  - -Dfukuii.network.engine-api.port={{ fukuii_ports_engine }}
+  - -Dfukuii.network.engine-api.allow-insecure-bind=true
+  - -Dfukuii.network.engine-api.jwt-secret-path=/execution-auth.jwt
+  - -Dfukuii.metrics.enabled=true
+  - -Dfukuii.metrics.interface=0.0.0.0
+  - -Dfukuii.metrics.port={{ fukuii_ports_metrics }}
+  - -Dfukuii.metrics.allow-insecure-bind=true
+
+# "hive" is fukuii's blank Ethereum network: every fork is unset until a flag sets it.
+fukuii_container_command_network: >-
+  {{ (fukuii_genesis_translation.stdout_lines | default([])) + ['hive']
+  if fukuii_genesis_path | length > 0 else [fukuii_network] }}
+
+fukuii_container_command_v6: []
+  # fukuii advertises a single address, so the IPv6 one is not passed
+
+fukuii_container_command: >-
+  {{ fukuii_container_command_default + (fukuii_container_command_v6 if fukuii_ipv6_enabled and ansible_default_ipv6.address is defined else []) }}
+
+fukuii_container_command_extra_args: []
+#  - -J-Xmx4g # -J passes an option to the JVM; the image defaults to a 3g heap
+#  - -Dfukuii.network.rpc.apis=eth,net,web3,debug,admin,txpool
+fukuii_container_command_all: >-
+  {{ fukuii_container_command + fukuii_container_command_network + fukuii_container_command_extra_args }}
+
+# Default image pull policy
+fukuii_container_pull: false
+
+################################################################################
+##
+## upgradoor
+##
+################################################################################
+fukuii_upgradoor_enabled: "{{ upgradoor_enabled | default(false) }}"
+fukuii_upgradoor_team: fukuii
+fukuii_upgradoor_result: >-
+  {{ fukuii_upgradoor_deploy.stdout | from_json
+     if (fukuii_upgradoor_deploy.stdout | default('')) is match('{') else {} }}
+fukuii_upgradoor_deploy_argv: >-
+  {{ [upgradoor_agent_binary_path | default('/usr/local/bin/upgradoor'), 'deploy', fukuii_container_name,
+      '--image', fukuii_container_image, '--command', fukuii_container_command_all | to_json]
+     + {'soft': [], 'force': ['--reset'], 'immediate': ['--reset']}[upgradoor_deploy | default('soft')]
+       | mandatory('upgradoor_deploy must be soft, force or immediate') }}
+fukuii_upgradoor_labels: >-
+  {{ {'io.ethpandaops.upgradoor.kind': 'el'}
+     | combine({'io.ethpandaops.upgradoor.team': fukuii_upgradoor_team} if fukuii_upgradoor_team else {})
+     if fukuii_upgradoor_enabled | bool else {} }}
+fukuii_upgradoor_comparisons: >-
+  {{ {} if upgradoor_deploy | default('soft') == 'immediate'
+     else dict(fukuii_upgradoor_result.ignore | default([]) | zip_longest([], fillvalue='ignore')) }}
+fukuii_upgradoor_pull: >-
+  {{ upgradoor_deploy | default('soft') == 'immediate'
+     or (fukuii_upgradoor_result.pull | default(fukuii_container_pull | bool)) }}

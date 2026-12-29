@@ -1,0 +1,5 @@
+- name: Restart fukuii container
+  community.docker.docker_container:
+    name: "{{ fukuii_container_name }}"
+    state: started
+    restart: true

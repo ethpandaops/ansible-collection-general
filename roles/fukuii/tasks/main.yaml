@@ -1,0 +1,7 @@
+- name: Setup fukuii
+  ansible.builtin.import_tasks: setup.yaml
+  when: not fukuii_cleanup
+
+- name: Cleanup fukuii
+  ansible.builtin.import_tasks: cleanup.yaml
+  when: fukuii_cleanup
