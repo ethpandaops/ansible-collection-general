@@ -81,6 +81,12 @@
             volumes: "{{ wildcard_cert_issuer_container_volumes }}"
             command: "{{ wildcard_cert_issuer_container_init_command }}"
           register: wildcard_cert_issuer_init_result
+          # An ACME server that times out for a while (ZeroSSL's newNonce
+          # returning 504s) otherwise fails the whole run, and the next try
+          # waits for the caller to rerun the play.
+          until: wildcard_cert_issuer_init_result is succeeded
+          retries: "{{ wildcard_cert_issuer_init_retries }}"
+          delay: "{{ wildcard_cert_issuer_init_retry_delay }}"
       rescue:
         - name: Show certbot output and fail
           ansible.builtin.fail:
