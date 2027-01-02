@@ -31,6 +31,12 @@ wildcard_cert_issuer_tsig_algorithm: "hmac-sha256"
 wildcard_cert_issuer_tsig_keyfile: "/data/dns_server/keys/acme-wildcard.key"
 wildcard_cert_issuer_dns_propagation_seconds: 5
 
+# The first issuance retries in place on the ACME server's 5xx answers, for
+# about 10 minutes at these values, so a server that fails for a while doesn't
+# fail the run. Any other error fails at once.
+wildcard_cert_issuer_init_retries: 30
+wildcard_cert_issuer_init_retry_delay: 20
+
 # Renewal interval in seconds
 wildcard_cert_issuer_renew_interval: 43200   # 12h
 

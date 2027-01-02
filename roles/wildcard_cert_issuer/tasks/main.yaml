@@ -81,6 +81,18 @@
             volumes: "{{ wildcard_cert_issuer_container_volumes }}"
             command: "{{ wildcard_cert_issuer_container_init_command }}"
           register: wildcard_cert_issuer_init_result
+          # An ACME server that fails for a while (ZeroSSL's newNonce returning
+          # 504s) otherwise fails the whole run, and the next try waits for the
+          # caller to rerun the play. Only its 5xx answers are retried: any
+          # other error, such as a failed DNS-01 validation, fails at once, so
+          # retries can't use up the CA's failed-validation rate limit.
+          until: >-
+            wildcard_cert_issuer_init_result is succeeded or
+            ((wildcard_cert_issuer_init_result.msg | default('')) ~
+             (wildcard_cert_issuer_init_result.container.Output | default('')))
+            is not search('Response \[5[0-9][0-9]\]|urn:ietf:params:acme:error:serverInternal')
+          retries: "{{ wildcard_cert_issuer_init_retries }}"
+          delay: "{{ wildcard_cert_issuer_init_retry_delay }}"
       rescue:
         - name: Show certbot output and fail
           ansible.builtin.fail:
